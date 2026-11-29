@@ -213,6 +213,9 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
 .helpbody li{margin:3px 0}
 .logtbl{width:100%;border-collapse:collapse;font-size:12.5px}.logtbl td,.logtbl th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
 .banner{background:var(--accent);color:var(--accent-fg);padding:6px 14px;font-weight:600}
+.pendlist{display:flex;flex-direction:column;gap:8px}
+.pendcard{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.pendwhy{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -484,6 +487,8 @@ const FIREBASE_CONFIG={
   appId:'1:249075222251:web:e6bbd10ddd471e467020ae'
 };
 const FBV='10.12.2';
+// Web address of the email script (notify/Code.gs, deployed as a Google Apps Script web app). Blank = no account-request emails are sent.
+const NOTIFY_URL='';
 const fbConfig=()=>FIREBASE_CONFIG||P.get('fbConfig',null);
 const FB_TABLES=['events','organizers','types','venues','plans','reports','charts','places','views','changelog'];
 const FB={ver:0,tables:{},pend:{},seen:{},err:null,user:null,email:''};
@@ -527,7 +532,27 @@ const FirebaseBE={
       b.commit().catch(e=>{saveErr=fbErrMsg(e);updateStatus();alert('A change was not accepted by the shared database:\n\n'+saveErr);});}}};
 /* ---------- accounts & permission tiers ---------- */
 // Passwords are handled entirely by Firebase Authentication (stored salted + hashed with scrypt); this page never stores or sees them after sign-in.
-const ROLES={pending:'Waiting for approval',view:'View Only',modify:'Modify',admin:'Admin'};
+const ROLES={pending:'Waiting for approval',view:'View Only',modify:'Modify',admin:'Admin',denied:'Denied'};
+const TIERS=['view','modify','admin'];
+const USERS_PATH='Settings > Security > Users';
+// What someone asks for when they request access. The requested tier is information for the Admin only; it grants nothing.
+function requestFields(saved){const why=h('textarea',{rows:3,maxlength:500,style:'width:100%;resize:vertical',value:saved?.reason||''});
+  const tier=h('select',{value:saved?.requestedRole||'view',style:'width:100%'},TIERS.map(k=>h('option',{value:k},ROLES[k])));
+  return {why,tier,value:()=>({reason:why.value.trim().slice(0,500),requestedRole:tier.value}),
+    els:[h('label',{class:'flabel',style:'display:block;margin-top:8px'},'Why are you requesting access?',why),
+      h('label',{class:'flabel',style:'display:block;margin-top:8px'},'Which access level would you like?',tier),
+      h('p',{class:'hint'},'This is only a request and doesn’t give you that access. An Administrator decides your access level.')]};}
+// Files this person's own pending request (the only record a new account is allowed to create).
+async function fbSendRequest(req){const me=FB.email,now=new Date().toISOString();
+  await FB.fs.setDoc(FB.fs.doc(FB.db,'users',me),{email:me,name:FB.user.displayName||'',role:'pending',created:now,signin:fbProvider(),reason:req.reason,requestedRole:req.requestedRole,requestedAt:now});
+  P.set('req:'+me,null);P.set('notify:'+me,1);P.set('notified:'+me,0);FB.needsRequest=false;}
+// Asks the email script to tell the Admins and the applicant. Only the sign-in token is sent: the script checks it and
+// reads the request from the database itself, so nobody can use it to email other people or other text.
+async function fbNotify(){const me=FB.email;
+  if(NOTIFY_URL&&P.get('notify:'+me,0))try{const idToken=await FB.auth.currentUser.getIdToken();
+    const r=await fetch(NOTIFY_URL,{method:'POST',body:JSON.stringify({idToken})});
+    if((await r.json()).ok){P.set('notify:'+me,0);P.set('notified:'+me,1);}}catch(e){}   // tried again next time this screen opens
+  return !!P.get('notified:'+me,0);}
 let ROLE=IS_LOCAL?'admin':'';
 const canEdit=()=>ROLE==='modify'||ROLE==='admin';
 const isAdmin=()=>ROLE==='admin';
@@ -550,7 +575,7 @@ function fbGate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',
     const [lE,em]=fld('Email','email','username');em.value=P.get('lastEmail','');
     const [lP,pw]=fld('Password','password',kind==='create'?'new-password':'current-password');
     const [lP2,pw2]=fld('Confirm password','password','new-password');const [lN,nm]=fld('Your name','text','name');
-    const google=h('button',{onclick:fbSignIn},'Sign in with Google');
+    const google=h('button',{onclick:fbSignIn},'Sign in with Google');const rq=requestFields();
     const sw=(k,l)=>h('button',{class:'link',style:'width:auto;text-decoration:underline',onclick:()=>fbGate(k)},l);
     if(kind==='signin'){
       const go=h('button',{class:'primary',type:'submit'},'Sign in');
@@ -562,24 +587,33 @@ function fbGate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',
       const form=h('form',{onsubmit:e=>{e.preventDefault();const a=em.value.trim();
         if(!pwOK(pw.value)){err.textContent='Please use at least 8 characters for your password.';return;}
         if(pw.value!==pw2.value){err.textContent='The two passwords don’t match.';return;}
-        busy(go,async()=>{const c=await FB.A.createUserWithEmailAndPassword(FB.auth,a,pw.value);P.set('lastEmail',a);
+        if(!rq.value().reason){err.textContent='Please say why you’re requesting access.';rq.why.focus();return;}
+        busy(go,async()=>{const c=await FB.A.createUserWithEmailAndPassword(FB.auth,a,pw.value);P.set('lastEmail',a);P.set('req:'+a.toLowerCase(),rq.value());
           if(nm.value.trim())try{await FB.A.updateProfile(c.user,{displayName:nm.value.trim()});}catch{}
           try{await FB.A.sendEmailVerification(c.user);}catch{}location.reload();});}},
-        lN,lE,lP,lP2,h('p',{class:'hint'},'Use at least 8 characters. Please don’t reuse the password from your email account.'),go);
-      body=[h('p',{},'Create an account. After you confirm your email, an Admin needs to approve it before you can see the data.'),form,err,h('div',{style:'margin-top:8px'},sw('signin','← Back to sign in'))];btns=[];}
+        lN,lE,lP,lP2,h('p',{class:'hint'},'Use at least 8 characters. Please don’t reuse the password from your email account.'),rq.els,go);
+      body=[h('p',{},'Create an account. After you confirm your email, your request goes to the Administrators. One of them needs to approve it before you can see the data.'),form,err,h('div',{style:'margin-top:8px'},sw('signin','← Back to sign in'))];btns=[];}
     else{const go=h('button',{class:'primary',type:'submit'},'Email me a reset link');
       const form=h('form',{onsubmit:e=>{e.preventDefault();const a=em.value.trim();if(!a){err.textContent='Enter your email address.';return;}
         busy(go,async()=>{try{await FB.A.sendPasswordResetEmail(FB.auth,a);}catch(x){if(!/user-not-found|invalid-email/.test(x.code||''))throw x;if(/invalid-email/.test(x.code||''))throw x;}
           info.textContent=`If there’s a password account for ${a}, a link to choose a new password is on its way. Check your junk folder too. The link works once and expires after a while.`;});}},lE,go);
       body=[h('p',{},'Enter the email you sign in with and we’ll send you a link to choose a new password.'),form,err,info,h('div',{style:'margin-top:8px'},sw('signin','← Back to sign in'))];btns=[];}
   }else{
-    body={verify:[h('p',{},`We sent a confirmation link to ${FB.email}. Click it, then come back and click “I’ve confirmed it”.`),h('p',{class:'hint'},'Can’t find it? Check your junk folder, or send it again.'),info,err],
-      pending:[h('p',{},`You’re signed in as ${FB.email}. Your account is waiting for an Admin to approve it.`),h('p',{class:'hint'},'Once an Admin gives you access under Settings → Security, click Try again.'),err],
+    const rq=requestFields(P.get('req:'+FB.email,null));
+    const reqBtn=h('button',{class:'primary',onclick:e=>busy(e.currentTarget,async()=>{const v=rq.value();if(!v.reason){err.textContent='Please say why you’re requesting access.';rq.why.focus();return;}
+      try{await fbSendRequest(v);}catch(x){err.textContent='Your request could not be sent: '+fbErrMsg(x);return;}fbGate('pending');})},'Send request');
+    if(kind==='pending')fbNotify().then(sent=>{if(sent)info.textContent=`We’ve emailed ${FB.email} to confirm your request was received. Check your junk folder if you don’t see it.`;});
+    body={request:[h('p',{},`You’re signed in as ${FB.email}, which doesn’t have access yet. Send a request to the Administrators.`),rq.els,err],
+      denied:[h('p',{},`You’re signed in as ${FB.email}. The request for access for this account was not approved.`),h('p',{class:'hint'},'If you think this is a mistake, contact an Administrator.'),err],
+      verify:[h('p',{},`We sent a confirmation link to ${FB.email}. Click it, then come back and click “I’ve confirmed it”.`),h('p',{class:'hint'},'Your access request is sent to the Administrators after you confirm. Can’t find the link? Check your junk folder, or send it again.'),info,err],
+      pending:[h('p',{},`You’re signed in as ${FB.email}. Your account will be reviewed when the Administrator has a moment.`),h('p',{class:'hint'},'Once your account is approved, click Try again.'),info,err],
       error:[h('p',{},msg||'Something went wrong.')]}[kind];
     const resend=h('button',{onclick:e=>busy(e.currentTarget,async()=>{await FB.A.sendEmailVerification(FB.auth.currentUser);info.textContent='Sent. Check your inbox.';})},'Send the link again');
     btns={verify:[h('button',{onclick:fbSignOut},'Sign out'),resend,h('button',{class:'primary',onclick:e=>busy(e.currentTarget,async()=>{await FB.auth.currentUser.reload();await FB.auth.currentUser.getIdToken(true);
         if(FB.auth.currentUser.emailVerified)location.reload();else err.textContent='Not confirmed yet. Click the link in the email first.';})},'I’ve confirmed it')],
       pending:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
+      request:[h('button',{onclick:fbSignOut},'Use a different account'),reqBtn],
+      denied:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
       error:[h('button',{onclick:fbSignOut},'Sign out'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')]}[kind];}
   g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'40K Event Planner')),h('div',{class:'modal-b',style:'display:block'},body),
     btns.length?h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns):null));
@@ -591,7 +625,9 @@ async function fbRole(){const fs=FB.fs,me=FB.email,key='role:'+me;
   try{await fs.getDocsFromServer(fs.query(fs.collection(FB.db,'users'),fs.limit(1)));role='admin';}catch(e){if(!denied(e))return P.get(key,'view');}
   if(!role){try{const d=await fs.getDocFromServer(fs.doc(FB.db,'users',me));if(d.exists())role=d.data().role||'pending';}catch(e){if(!denied(e))return P.get(key,'view');}}
   if(!role){try{const d=await fs.getDocFromServer(fs.doc(FB.db,'access','list'));if(d.exists()&&(d.data().emails||[]).includes(me))role='modify';}catch(e){if(!denied(e))return P.get(key,'view');}}
-  if(!role){role='pending';try{await fs.setDoc(fs.doc(FB.db,'users',me),{email:me,name:FB.user.displayName||'',role:'pending',created:new Date().toISOString(),signin:fbProvider()});}catch(e){}}
+  if(!role){role='pending';FB.needsRequest=true;   // no record yet: file the request typed on the sign-up form, or ask for one
+    const saved=P.get('req:'+me,null);if(saved&&saved.reason)try{await fbSendRequest(saved);}catch(e){}}
+  else P.set('req:'+me,null);
   if(!ROLES[role])role='pending';P.set(key,role);return role;}
 const fbProvider=()=>(FB.user.providerData||[]).map(p=>p.providerId==='password'?'Password':p.providerId==='google.com'?'Google':p.providerId).join(', ');
 async function fbStart(){if(!fbConfig()){fbGate('error','This page is missing its Firebase settings.');return false;}
@@ -600,7 +636,8 @@ async function fbStart(){if(!fbConfig()){fbGate('error','This page is missing it
   FB.email=(FB.user.email||'').toLowerCase();
   if(!FB.user.emailVerified&&navigator.onLine){fbGate('verify');return false;}
   ROLE=await fbRole();
-  if(ROLE==='pending'){fbGate('pending');return false;}
+  if(ROLE==='denied'){fbGate('denied');return false;}
+  if(ROLE==='pending'){fbGate(FB.needsRequest?'request':'pending');return false;}
   FB.ownViews=ROLE==='view'?await fbCheckOwnViews():false;
   await fbListen();
   if(FB.err&&/permission-denied/.test(FB.err.code||'')){P.set('role:'+FB.email,'pending');fbGate('pending');return false;}
@@ -620,9 +657,9 @@ function applyRole(){document.body.classList.toggle('ro',!canEdit());
 let roWarned=false;
 function roBlock(){if(canEdit())return false;if(!roWarned){roWarned=true;alert('You have View Only access, so changes can’t be saved. Ask an Admin if you need Modify access.');}return true;}
 
-/* ---------- Settings › Security ---------- */
+/* ---------- Settings > Security > Users ---------- */
 async function openSettings(tab){tab=tab||'security';const pane=h('div',{style:'flex:1;min-width:0'});
-  const tabs=[['security','Security'],['display','Display'],...(isAdmin()?[['log','Change log']]:[])];
+  const tabs=[['security','Security > Users'],['display','Display'],...(isAdmin()?[['log','Change log']]:[])];
   const nav=h('div',{style:'display:flex;flex-direction:column;gap:4px;min-width:140px'},tabs.map(([k,l])=>h('button',{class:'rp-item','aria-pressed':k===tab,onclick:e=>{for(const b of nav.children)b.setAttribute('aria-pressed',b===e.currentTarget);show(k);}},l)));
   const show=k=>k==='display'?settingsDisplay(pane):k==='log'?settingsLog(pane):settingsSecurity(pane);
   openModal('Settings',h('div',{style:'display:flex;gap:16px;min-height:0;flex:1'},nav,pane),[h('span',{class:'spacer'}),h('button',{class:'primary',onclick:closeModal},'Close')],true);show(tab);}
@@ -630,37 +667,57 @@ function settingsDisplay(pane){const sel=h('select',{value:theme(),onchange:e=>{
   [['light','Light mode'],['dark','Dark mode'],['colorblind','Color-blind mode'],['contrast','High contrast mode']].map(([v,l])=>h('option',{value:v},l)));
   pane.replaceChildren(h('h3',{class:'sectionh'},'Display'),h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:600'},'Display mode ',sel),h('p',{class:'hint'},'This choice is saved on this device only.'));}
 async function settingsSecurity(pane){const me=FB.email||S.user;const pwUser=MODE==='firebase'&&(FB.user.providerData||[]).some(p=>p.providerId==='password');
-  const mine=h('div',{},h('h3',{class:'sectionh'},'Security'),h('dl',{class:'kv'},h('dt',{},'Signed in as'),h('dd',{},me),h('dt',{},'Your access'),h('dd',{},h('b',{},ROLES[ROLE]||ROLE)),
+  const mine=h('div',{},h('h3',{class:'sectionh'},'Security > Users'),h('dl',{class:'kv'},h('dt',{},'Signed in as'),h('dd',{},me),h('dt',{},'Your access'),h('dd',{},h('b',{},ROLES[ROLE]||ROLE)),
       MODE==='firebase'?[h('dt',{},'Sign-in method'),h('dd',{},fbProvider())]:null),
-    pwUser?h('p',{},h('button',{onclick:async e=>{e.currentTarget.disabled=true;try{await FB.A.sendPasswordResetEmail(FB.auth,FB.email);alert(`A link to choose a new password was sent to ${FB.email}.`);}catch(x){alert(authMsg(x));}}},'Change my password…'),' ',h('span',{class:'hint'},'We’ll email you a secure link.')):null,
-    h('p',{class:'hint'},'View Only: can look at everything. Modify: can add and change events, plans, organizers, venues, types, reports and charts. Admin: everything, plus approving people and setting their access here.'));
+    pwUser?h('p',{},h('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await FB.A.sendPasswordResetEmail(FB.auth,FB.email);alert(`A link to choose a new password was sent to ${FB.email}. Check your junk folder too.`);}catch(x){alert(authMsg(x));b.disabled=false;}}},'Reset my password…'),' ',h('span',{class:'hint'},'We’ll email you a secure link.'))
+      :MODE==='firebase'?h('p',{class:'hint'},'You sign in with Google, so your password is managed in your Google account.'):null,
+    h('p',{class:'hint'},'View Only: can look at everything. Modify: can add and change events, plans, organizers, venues, types, reports and charts. Admin: everything, plus approving people and managing users here.'));
   if(MODE!=='firebase'){pane.replaceChildren(mine,h('p',{class:'hint'},'Permission tiers apply to the web version.'));return;}
   if(!isAdmin()){pane.replaceChildren(mine);return;}
-  const box=h('div',{},h('p',{class:'hint'},'Loading users…'));pane.replaceChildren(mine,h('h3',{class:'sectionh',style:'margin-top:18px'},'People who can use the app'),box);
+  const box=h('div',{},h('p',{class:'hint'},'Loading users…'));pane.replaceChildren(mine,box);
   if(!navigator.onLine){box.replaceChildren(h('p',{},'Connect to the internet to see or change who can use the app.'));return;}
   const fs=FB.fs;let users=[],legacy=[];
   try{const q=await fs.getDocsFromServer(fs.collection(FB.db,'users'));users=q.docs.map(d=>({...d.data(),email:d.id}));
     const l=await fs.getDocFromServer(fs.doc(FB.db,'access','list'));if(l.exists())legacy=l.data().emails||[];}
   catch(e){box.replaceChildren(h('p',{class:'over'},'Could not load the users list: '+fbErrMsg(e)));return;}
   const byEmail=new Map(users.map(u=>[u.email,u]));for(const e of legacy)if(!byEmail.has(e))byEmail.set(e,{email:e,role:'modify',legacy:true,signin:'Google'});
-  const list=[...byEmail.values()].sort((a,b)=>(a.role==='pending')-(b.role==='pending')?(a.role==='pending'?-1:1):a.email.localeCompare(b.email));
+  const list=[...byEmail.values()].sort((a,b)=>a.email.localeCompare(b.email));
   const setRole=async(u,role)=>{const ref=fs.doc(FB.db,'users',u.email);
     if(u.email===FB.email&&role!=='admin'&&!confirm('You are about to remove your own Admin access. Continue?'))return false;
-    try{await fs.setDoc(ref,{email:u.email,name:u.name||'',role,created:u.created||new Date().toISOString(),signin:u.signin||'',_updated:new Date().toISOString(),_by:FB.email});u.role=role;delete u.legacy;logEvent('access','role',u.email,'set to '+(ROLES[role]||role));return true;}
+    const rec={email:u.email,name:u.name||'',role,created:u.created||new Date().toISOString(),signin:u.signin||'',_updated:new Date().toISOString(),_by:FB.email};
+    for(const k of ['reason','requestedRole','requestedAt'])if(u[k]!=null)rec[k]=u[k];   // keep what they asked for
+    try{await fs.setDoc(ref,rec);u.role=role;delete u.legacy;logEvent('access','role',u.email,'set to '+(ROLES[role]||role));return true;}
     catch(e){alert('Could not save: '+fbErrMsg(e));return false;}};
-  const remove=async u=>{if(!confirm(`Remove ${u.email}? They will no longer be able to see or change anything.\n\n(Their sign-in itself isn’t deleted; if they sign in again they’ll be waiting for approval.)`))return;
+  const remove=async u=>{if(!confirm(`Remove ${u.email}? They will no longer be able to see or change anything.\n\n(Their sign-in itself isn’t deleted; if they sign in again they can send a new request.)`))return;
     try{if(!u.legacy)await fs.deleteDoc(fs.doc(FB.db,'users',u.email));
       if(legacy.includes(u.email)){legacy=legacy.filter(x=>x!==u.email);await fs.setDoc(fs.doc(FB.db,'access','list'),{emails:legacy,_updated:new Date().toISOString(),_by:FB.email});}
       settingsSecurity(pane);}catch(e){alert('Could not remove: '+fbErrMsg(e));}};
-  const pend=list.filter(u=>u.role==='pending').length;
-  const rowsU=list.map(u=>Object.assign(u,{id:u.email}));
+  const hasPassword=u=>!u.signin||/Password/.test(u.signin);
+  const reset=async(u,btn)=>{if(!confirm(`Email ${u.email} a link to choose a new password?`))return;btn.disabled=true;
+    try{await FB.A.sendPasswordResetEmail(FB.auth,u.email);logEvent('access','password reset',u.email,'reset link emailed');
+      alert(`Password reset requested. If ${u.email} has a password login, a link to choose a new password is on its way to them. Nobody else sees the password.`);}
+    catch(x){alert('Could not send the reset link: '+authMsg(x));}finally{btn.disabled=false;}};
+  // Pending accounts: Approve (with the access the Admin picks) or Deny.
+  const pend=list.filter(u=>u.role==='pending').sort((a,b)=>String(a.requestedAt||a.created||'').localeCompare(String(b.requestedAt||b.created||'')));
+  const card=u=>{const give=h('select',{value:'view','aria-label':'Access to give '+u.email},TIERS.map(k=>h('option',{value:k},ROLES[k])));
+    const decide=async(role,btn)=>{btn.disabled=true;if(await setRole(u,role))settingsSecurity(pane);else btn.disabled=false;};
+    return h('div',{class:'pendcard','data-email':u.email},
+      h('div',{},h('b',{},u.email),u.name?` · ${u.name}`:''),
+      h('div',{class:'hint'},[u.signin?'Signs in with '+u.signin:'',(u.requestedAt||u.created)?'Requested '+new Date(u.requestedAt||u.created).toLocaleDateString():''].filter(Boolean).join(' · ')),
+      h('div',{},'Asked for: ',h('b',{},u.requestedRole?(ROLES[u.requestedRole]||u.requestedRole):'not stated')),
+      h('div',{class:'pendwhy'},'Reason: ',u.reason||'not given'),
+      h('div',{class:'rp-row'},h('label',{style:'display:flex;gap:6px;align-items:center'},'Access to give',give),
+        h('button',{class:'primary',onclick:e=>{if(give.value==='admin'&&!confirm(`Give ${u.email} full Admin access?`))return;decide(give.value,e.currentTarget);}},'Approve'),
+        h('button',{onclick:e=>{if(confirm(`Deny access for ${u.email}?`))decide('denied',e.currentTarget);}},'Deny')));};
+  const rowsU=list.filter(u=>u.role!=='pending').map(u=>Object.assign(u,{id:u.email}));
   const access=u=>{const sel=h('select',{value:u.role,'aria-label':'Access for '+u.email,onchange:async e=>{const old=u.role;if(!(await setRole(u,e.target.value)))e.target.value=old;else settingsSecurity(pane);}},
-    Object.entries(ROLES).map(([k,l])=>h('option',{value:k},l)));return sel;};
-  const ug=new Grid({cols:[{k:'email',l:'Email',w:260,text:u=>u.email+(u.email===FB.email?' (you)':'')},{k:'name',l:'Name',w:150},{k:'signin',l:'Signs in with',w:130,text:u=>u.signin||'—'},
-      {k:'role',l:'Access',w:180,text:u=>ROLES[u.role]||u.role,render:access}],rows:()=>rowsU,get:id=>rowsU.find(u=>u.id===id),actW:90,actions:u=>h('button',{onclick:()=>remove(u)},'Remove')});
+    [...TIERS,'denied'].map(k=>h('option',{value:k},ROLES[k])));return sel;};
+  const ug=new Grid({cols:[{k:'email',l:'Email',w:250,text:u=>u.email+(u.email===FB.email?' (you)':'')},{k:'name',l:'Name',w:140},{k:'signin',l:'Signs in with',w:120,text:u=>u.signin||'—'},
+      {k:'role',l:'Access',w:140,text:u=>ROLES[u.role]||u.role,render:access}],rows:()=>rowsU,get:id=>rowsU.find(u=>u.id===id),actW:210,
+    actions:u=>[h('button',{disabled:!hasPassword(u),title:hasPassword(u)?'Email this person a link to choose a new password':'Signs in with Google: the password is managed in their Google account',onclick:e=>reset(u,e.currentTarget)},'Reset password'),' ',h('button',{onclick:()=>remove(u)},'Remove')]});
   const tbl=h('div',{style:'height:300px;flex:none'},ug.el);ug.render();
   const em=h('input',{type:'email',placeholder:'person@example.com',style:'width:240px'});
-  const rl=h('select',{value:'view'},Object.entries(ROLES).filter(([k])=>k!=='pending').map(([k,l])=>h('option',{value:k},l)));
+  const rl=h('select',{value:'view'},TIERS.map(k=>h('option',{value:k},ROLES[k])));
   const mk=h('input',{type:'checkbox',checked:true});
   const add=h('button',{class:'primary',onclick:async()=>{const a=em.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)){alert('Enter a valid email address.');return;}
     if(byEmail.has(a)&&!confirm(`${a} is already listed. Change their access to ${ROLES[rl.value]}?`))return;add.disabled=true;
@@ -668,8 +725,11 @@ async function settingsSecurity(pane){const me=FB.email||S.user;const pwUser=MOD
       if(mk.checked){try{await adminCreateLogin(a);note=`\n\nA password login was created and ${a} has been emailed a link to choose their password.`;}
         catch(x){note=/email-already-in-use/.test(x.code||'')?`\n\n${a} already has a sign-in, so no new login was created. They can sign in as usual (or use “I forgot my password”).`:`\n\nThe access was saved, but the login could not be created: ${authMsg(x)}\nThey can create their own account with this email instead.`;}}
       alert(`${a} now has ${ROLES[rl.value]} access.`+note);settingsSecurity(pane);}finally{add.disabled=false;}}},'Add user');
-  rc(box,pend?h('p',{class:'over'},`${pend} ${pend===1?'person is':'people are'} waiting for approval. Pick their access below.`):null,tbl,
-    h('h4',{class:'flabel',style:'margin:14px 0 6px'},'Add a user manually'),
+  const sub4=t=>h('h4',{class:'flabel',style:'margin:14px 0 6px'},t);
+  rc(box,sub4(`Pending requests (${pend.length})`),pend.length?h('div',{class:'pendlist'},pend.map(card)):h('p',{class:'hint'},'No accounts are waiting for approval.'),
+    NOTIFY_URL?null:h('p',{class:'hint'},'Email notices for new requests aren’t set up yet, so check here for new requests.'),
+    sub4('Users'),tbl,
+    sub4('Add a user manually'),
     h('div',{class:'rp-row'},em,rl,h('label',{style:'display:flex;gap:5px;align-items:center'},mk,'Create a password login and email them a link to set their password'),add),
     h('p',{class:'hint'},'Without the login, they can sign in with Google (if it’s a Google account) or click “Create an account” with this same email, and they’ll get the access you chose here. The owner set in the database rules is always an Admin.'));}
 // Creates a password login for someone else without signing the Admin out (uses a separate, temporary sign-in session), then emails them a password link.
@@ -2101,7 +2161,7 @@ function renderHome(){const v=$('#view-home');
     h('p',{class:'hint'},`Signed in as ${FB&&FB.email?FB.email:(S.user||'this device')} · Access: ${ROLES[ROLE]||ROLE||'Local'}`));}
 const HELP=[
  ['start','Getting started',['Use the tabs across the top to move between sections. The date range, organizer picker and buttons below the tabs apply to every section: what you see is limited to the date range and organizers chosen there.','Every table works like Excel: click a column’s ▾ to filter or sort, click a cell to edit it, and use the search box to find rows.','If a bar appears saying events are hidden, they fall outside the date range. Use “Widen range to include them” or “Show all dates”.']],
- ['access','Signing in and access levels',['Sign in with Google or with an email and password. New accounts wait for an Admin to approve them.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people and set their access in Settings › Security.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you.']],
+ ['access','Signing in and access levels',['Sign in with Google or with an email and password.','To get access, a new person says why they want it and which level they would like. The requested level is only a request. If they create a password account, the request is sent after they click the link that confirms their email.','Admins review requests in Settings > Security > Users under Pending requests: pick the access to give (View Only unless you change it), then Approve, or Deny. A denied account can be given access later in the Users table.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people, set their access and send password reset links in Settings > Security > Users.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you. While signed in, use Reset my password in Settings > Security > Users. Admins can also send anyone with a password login a reset link with the Reset password button there; nobody can see or choose another person’s password.']],
  ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills in the contacts.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
  ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Venue: pick from the list you keep under Venues…. Its capacity and costs are copied into the event, and Max Event Size is filled in from the venue capacity if it is blank. The venue’s address and costs are kept under Venues…. To adjust costs for one event, or to add modular space, Internet or A/V to it, use Forecasting (tick “Include past events” for finished ones).']],
  ['calendar','Calendar',['Shows month calendars for the date range. It opens on the current month with today outlined; the Today button jumps back to it (and widens the range if today is outside it).','Click an event chip for its details. Colours are per organizer.']],
@@ -2113,8 +2173,8 @@ const HELP=[
  ['display','Display modes',['Light, Dark, Colour-blind and High contrast modes are in the selector at the top right and in Settings › Display. The choice is saved on your device.']],
  ['log','Change log (Admins)',['Settings › Change log lists who changed what and when (add, edit, delete, access changes) to help troubleshoot. “Export .txt” saves it as a text file.','When the log reaches 500 KB, Admins are prompted to download it and then it is cleared, or to clear it without downloading. At 750 KB it is cleared automatically.','About once a month, an Admin who signs in is reminded to make a full backup (Import / Export › Full backup).']],
  ['offline','Working offline',['The page and your data are kept on your device, so the app opens without a connection and changes are saved when you reconnect. You can’t sign in for the first time while offline.']],
- ['security','How your data is secured',['Encrypted in transit: the site is served over HTTPS (GitHub Pages) and the app talks to Google Firebase over HTTPS only. The app redirects to HTTPS if opened insecurely.','Passwords: handled entirely by Firebase Authentication, which stores them salted and hashed. This app never stores or sees your password and Admins cannot read it. Please still use a unique password, since people often reuse one.','Encrypted at rest: Firebase encrypts stored data on Google’s servers.','Access control: only signed-in, approved people can read or change data, and what they can do depends on their access level. With the current database rules published in Firebase, the database itself lets only the creator read a private view and only Admins read the change log. With older rules, the app only hides them.','Outside services: the street map and the address search use OpenStreetMap, and the Google Maps button opens Google. Only map areas or the address you look up are sent to them.','Honest limits: event data (names, contacts, addresses) is not additionally encrypted by this app, so someone with full access to the Firebase project could read it. Avoid entering highly sensitive personal information (for example home addresses of private individuals, ID numbers or payment details). Keep the Firebase and GitHub accounts protected with two-step verification.']],
- ['trouble','Troubleshooting',['A red dot at the top right means changes are waiting to save; they are kept on your device and sent when the connection returns.','Event missing? Check the date range and organizer picker, and the hidden-events bar.','Nothing to edit? You probably have View Only access; ask an Admin in Settings › Security.']]];
+ ['security','How your data is secured',['Encrypted in transit: the site is served over HTTPS (GitHub Pages) and the app talks to Google Firebase over HTTPS only. The app redirects to HTTPS if opened insecurely.','Passwords: handled entirely by Firebase Authentication, which stores them salted and hashed. This app never stores or sees your password and Admins cannot read it. Please still use a unique password, since people often reuse one.','Account requests: your reason and requested access level are saved with your account, where only you and Admins can read them. If email notices are turned on, a small Google Apps Script in a Google account checks your sign-in, then emails you a confirmation and emails the Admins your name, email, requested level and reason.','Encrypted at rest: Firebase encrypts stored data on Google’s servers.','Access control: only signed-in, approved people can read or change data, and what they can do depends on their access level. With the current database rules published in Firebase, the database itself lets only the creator read a private view and only Admins read the change log. With older rules, the app only hides them.','Outside services: the street map and the address search use OpenStreetMap, and the Google Maps button opens Google. Only map areas or the address you look up are sent to them.','Honest limits: event data (names, contacts, addresses) is not additionally encrypted by this app, so someone with full access to the Firebase project could read it. Avoid entering highly sensitive personal information (for example home addresses of private individuals, ID numbers or payment details). Keep the Firebase and GitHub accounts protected with two-step verification.']],
+ ['trouble','Troubleshooting',['A red dot at the top right means changes are waiting to save; they are kept on your device and sent when the connection returns.','Event missing? Check the date range and organizer picker, and the hidden-events bar.','Nothing to edit? You probably have View Only access; ask an Admin to check Settings > Security > Users.']]];
 function renderHelp(){const v=$('#view-help');
   const go=k=>{const el=document.getElementById('help-'+k);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});};
   v.replaceChildren(h('div',{class:'helpwrap'},
