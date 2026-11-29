@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>40K Event Tracker</title>
+<title>40K Event Planner</title>
 <style>
 :root{--bg:#fff;--fg:#111;--muted:#5f5f5f;--panel:#f4f4f4;--panel2:#e8e8e8;--line:#cfcfcf;--accent:#c8102e;--accent-fg:#fff;--head:#111;--head-fg:#fff;--input:#fff;--hover:#fbe9eb;--focus:#c8102e;--bw:1px;--warn:#c8102e;--ok:#2a7a2a}
 [data-theme=dark]{--bg:#0d0d0d;--fg:#eee;--muted:#a0a0a0;--panel:#171717;--panel2:#222;--line:#363636;--accent:#e3263c;--accent-fg:#fff;--head:#000;--head-fg:#fff;--input:#121212;--hover:#2a1216;--focus:#ff4b60;--warn:#ff5a6e;--ok:#5fc25f}
@@ -160,6 +160,37 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
 .rangenote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px;background:var(--hover);border-bottom:var(--bw) solid var(--accent);font-weight:600}
 .gt td>input.bad{color:var(--warn);font-weight:700}
+.ns{vector-effect:non-scaling-stroke}
+#view-map.on{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;height:100%;min-height:560px}
+@media(max-width:1000px){#view-map.on{grid-template-columns:1fr;height:auto}.mapwrap{height:62vh}}
+.mapwrap{position:relative;min-height:520px;background:var(--panel2);border:var(--bw) solid var(--line);border-radius:6px;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+.mapsvg,.mapvec,.mapsvg svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mapvec{pointer-events:auto}.tilesvg{pointer-events:none}
+.mapattr{position:absolute;bottom:6px;right:8px;font-size:11px;background:rgba(255,255,255,.85);color:#222;padding:1px 6px;border-radius:3px;text-decoration:none}
+.mapwrap:not(.tiles-on) .mapattr{display:none}
+.mapwrap.tiles-ok .ont,.mapwrap.tiles-ok .onlabel{display:none}
+.mapwrap.tiles-ok .refl{display:none}
+[data-theme=dark] .tilesvg,[data-theme=contrast] .tilesvg{filter:invert(.92) hue-rotate(180deg) brightness(.85)}
+.mapctl{position:absolute;top:8px;left:8px;z-index:2;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 16px);cursor:default}
+.mapctl button{background:var(--bg)}
+.mapnote{position:absolute;bottom:6px;left:8px;font-size:11px;color:var(--muted);background:var(--bg);padding:1px 6px;border-radius:3px;pointer-events:none}
+.mapside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.mapside .box{border:var(--bw) solid var(--line);border-radius:6px;padding:8px 10px}
+.mlist{max-height:230px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.mitem{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;white-space:normal;padding:4px 6px}
+.mitem[aria-pressed=true]{background:var(--hover);border-color:var(--accent)}
+.shp{flex:none;width:12px;height:12px;margin:3px 4px 0 0;display:inline-block;vertical-align:middle}
+.shp.future{border-radius:50%}.shp.now{transform:rotate(45deg) scale(.85)}
+.md-t{display:flex;align-items:center;gap:6px;font-size:15px}
+.ont{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.mlbg{fill:var(--bg);fill-opacity:.94;stroke:var(--line);stroke-width:1}
+.mltx{fill:var(--fg)}.mlref{fill:var(--muted)}
+.mk{cursor:pointer}
+.overlapbox{font-size:13px}.overlapbox.warn{background:var(--hover);border:var(--bw) solid var(--warn);border-radius:4px;padding:6px 10px}
+.overlapbox ul{margin:4px 0 0 18px;padding:0}
+.addrrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pooltot{font-weight:600;margin:6px 0}
+.evbadge{font-size:11.5px;font-weight:600}
 .ro .rohide{display:none!important}
 .banner{background:var(--accent);color:var(--accent-fg);padding:6px 14px;font-weight:600}
 </style>
@@ -169,6 +200,7 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
   <nav class="tabs" id="tabs" role="tablist">
     <button data-view="table" role="tab">Table</button>
     <button data-view="calendar" role="tab">Calendar</button>
+    <button data-view="map" role="tab">Map</button>
     <button data-view="charts" role="tab">Charts</button>
     <button data-view="planning" role="tab">Planning</button>
     <button data-view="forecast" role="tab">Forecasting</button>
@@ -207,13 +239,16 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
   <button id="btnOrgs">Organizers…</button>
   <button id="btnTypes">Event Types…</button>
   <button id="btnVenues">Venues…</button>
+  <button id="btnPlaces">Places…</button>
   <button id="btnImport" class="popbtn">Import CSV ▾</button>
   <button id="btnExport" class="popbtn">Export CSV ▾</button>
   <input type="file" id="fileIn" accept=".csv,.json,text/csv,application/json" hidden>
 </div>
+<datalist id="citylist"></datalist>
 <main id="main">
   <section id="view-table" class="view"></section>
   <section id="view-calendar" class="view"></section>
+  <section id="view-map" class="view"></section>
   <section id="view-charts" class="view"></section>
   <section id="view-planning" class="view"></section>
   <section id="view-forecast" class="view"></section>
@@ -254,6 +289,9 @@ const EF=[
  {k:'secondaryContact',l:'Secondary Contact',t:'contact',w:165,mgr:'orgs'},
  {k:'name',l:'Event Name',t:'text',w:210},
  {k:'venueId',l:'Event Venue',t:'venue',w:180,mgr:'venues'},
+ {k:'street',l:'Street Address',t:'text',w:190},
+ {k:'city',l:'City',t:'city',w:140},
+ {k:'postal',l:'Postal Code',t:'text',w:100},
  {k:'type',l:'Type of Event',t:'type',w:165,mgr:'types'},
  {k:'attending',l:'Attending',t:'num',w:92},
  {k:'tickets',l:'Tickets Available',t:'num',w:92},
@@ -273,7 +311,7 @@ const EF=[
 ];
 const OF=[
  {k:'name',l:'Organizer',w:190},{k:'primaryContact',l:'Primary Contact',w:170},{k:'primaryEmail',l:'Primary Email',w:200},{k:'primaryPhone',l:'Primary Phone',w:130},
- {k:'secondaryContact',l:'Secondary Contact',w:170},{k:'secondaryEmail',l:'Secondary Email',w:200},{k:'secondaryPhone',l:'Secondary Phone',w:130},{k:'color',l:'Chart Colour',w:110,t:'color'},{k:'notes',l:'Notes',w:240}];
+ {k:'secondaryContact',l:'Secondary Contact',w:170},{k:'secondaryEmail',l:'Secondary Email',w:200},{k:'secondaryPhone',l:'Secondary Phone',w:130},{k:'addresses',l:'Addresses',t:'addr',w:300},{k:'color',l:'Chart Colour',w:110,t:'color'},{k:'notes',l:'Notes',w:240}];
 const VF=[{k:'name',l:'Venue',w:200},{k:'venueCapacity',l:'Venue Capacity',t:'num',w:100},{k:'rentalDays',l:'Required Rental Days',t:'num',w:110},{k:'costPerDay',l:'Cost per Day',t:'money',w:110},
  {k:'tableRental',l:'Table Rentals',t:'yn',w:90},{k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:115},{k:'tablePurchaseCost',l:'Table Purchase Cost',t:'money',w:125},
  {k:'chairRental',l:'Chair Rentals',t:'yn',w:90},{k:'chairRentalCost',l:'Chair Rental Cost',t:'money',w:115},{k:'chairPurchaseCost',l:'Chair Purchase Cost',t:'money',w:125},
@@ -296,10 +334,10 @@ function typeDays(name){return daysOf(S.tables.types.find(x=>x.name===name));}
 function autoEnd(r){return r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)?isoAdd(r.date,typeDays(r.type)-1):'';}
 
 /* ---------- state ---------- */
-const S={tables:{events:[],organizers:[],types:[],venues:[],plans:[],reports:[],charts:[]},orgMap:{},venueMap:{},user:'',dataDir:'',stamp:'',
+const S={tables:{events:[],organizers:[],types:[],venues:[],plans:[],reports:[],charts:[],places:[]},orgMap:{},venueMap:{},user:'',dataDir:'',stamp:'',
   view:P.get('view','table'),from:P.get('from',null),to:P.get('to',null),orgSel:P.get('orgSel',[]),
   metric:P.get('metric','attending'),pieBy:P.get('pieBy','organizer'),charts:P.get('charts2',null),typeSel:P.get('typeSel',[]),venueSel:P.get('venueSel',[]),planVenueSel:P.get('planVenueSel',[]),
-  basis:P.get('basis','cost'),lineMode:P.get('lineMode','event'),fcEvent:P.get('fcEvent',''),fcPast:P.get('fcPast',false),planCharts:P.get('planCharts',null)};
+  popMode:P.get('popMode','city'),mapRef:P.get('mapRef',true),mapTiles:P.get('mapTiles',true),mapQ:'',mapSel:'',mapView:null,poolLocal:{},basis:P.get('basis','cost'),lineMode:P.get('lineMode','event'),fcEvent:P.get('fcEvent',''),fcPast:P.get('fcPast',false),planCharts:P.get('planCharts',null)};
 if(S.from===null&&S.to===null){const y=new Date().getFullYear();S.from=`${y}-01-01`;S.to=`${y}-12-31`;}
 let pending=false,lastSync=null,online=true,saveErr='';
 
@@ -316,7 +354,7 @@ function migrateVenues(){const need=S.tables.events.filter(e=>!e.venueId&&((e.ve
   const upd=need.map(e=>{const nm=(e.venue||'').trim()||(e.location||'').trim();const key=nm.toLowerCase();let v=byName.get(key);
     if(!v){v={id:'venue-'+slugOf(nm),name:nm};for(const k of VENUE_KEYS)if(e[k])v[k]=e[k];byName.set(key,v);newV.push(v);}return {...e,venueId:v.id};});
   if(newV.length){saveRecs('venues',newV);}saveRecs('events',upd);}
-function indexOrgs(){S.venueMap={};for(const v of S.tables.venues)S.venueMap[v.id]=v;S.venueIdx={};S.tables.venues.map(v=>v.id).sort().forEach((id,i)=>S.venueIdx[id]=i);S.orgMap={};for(const o of S.tables.organizers)S.orgMap[o.id]=o;S.orgIdx={};S.tables.organizers.map(o=>o.id).sort().forEach((id,i)=>S.orgIdx[id]=i);}
+function indexOrgs(){S._pl=null;S.venueMap={};for(const v of S.tables.venues)S.venueMap[v.id]=v;S.venueIdx={};S.tables.venues.map(v=>v.id).sort().forEach((id,i)=>S.venueIdx[id]=i);S.orgMap={};for(const o of S.tables.organizers)S.orgMap[o.id]=o;S.orgIdx={};S.tables.organizers.map(o=>o.id).sort().forEach((id,i)=>S.orgIdx[id]=i);}
 const orgList=()=>[...S.tables.organizers].sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}));
 const orgName=id=>id?(S.orgMap[id]?.name||'(removed organizer)'):'';
 const typeList=()=>[...S.tables.types].map(t=>t.name).filter(Boolean).sort((a,b)=>a.localeCompare(b));
@@ -411,7 +449,7 @@ const FIREBASE_CONFIG={
 };
 const FBV='10.12.2';
 const fbConfig=()=>FIREBASE_CONFIG||P.get('fbConfig',null);
-const FB_TABLES=['events','organizers','types','venues','plans','reports','charts'];
+const FB_TABLES=['events','organizers','types','venues','plans','reports','charts','places'];
 const FB={ver:0,tables:{},pend:{},seen:{},err:null,user:null,email:''};
 const fbErrMsg=e=>{const c=e&&e.code||'';if(/permission-denied/.test(c))return canEdit()?'This account doesn’t have permission for that.':'Your access is View Only, so changes can’t be saved.';if(/unavailable/.test(c))return 'Can’t reach the database right now (offline?).';return (e&&e.message)||String(e);};
 async function fbLoad(){const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
@@ -498,7 +536,7 @@ function fbGate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',
         if(FB.auth.currentUser.emailVerified)location.reload();else err.textContent='Not confirmed yet. Click the link in the email first.';})},'I’ve confirmed it')],
       pending:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
       error:[h('button',{onclick:fbSignOut},'Sign out'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')]}[kind];}
-  g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'40K Event Tracker')),h('div',{class:'modal-b',style:'display:block'},body),
+  g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'40K Event Planner')),h('div',{class:'modal-b',style:'display:block'},body),
     btns.length?h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns):null));
   setTimeout(()=>{const f=g.querySelector('input[type=email]');if(f){(f.value?g.querySelector('input[type=password]')||f:f).focus();}},30);}
 // Works out this person's tier. Online: asks the database (the database rules enforce the same tiers). Offline: last known tier on this device.
@@ -583,7 +621,7 @@ async function settingsSecurity(pane){const me=FB.email||S.user;const pwUser=MOD
       if(mk.checked){try{await adminCreateLogin(a);note=`\n\nA password login was created and ${a} has been emailed a link to choose their password.`;}
         catch(x){note=/email-already-in-use/.test(x.code||'')?`\n\n${a} already has a sign-in, so no new login was created. They can sign in as usual (or use “I forgot my password”).`:`\n\nThe access was saved, but the login could not be created: ${authMsg(x)}\nThey can create their own account with this email instead.`;}}
       alert(`${a} now has ${ROLES[rl.value]} access.`+note);settingsSecurity(pane);}finally{add.disabled=false;}}},'Add user');
-  box.replaceChildren(pend?h('p',{class:'over'},`${pend} ${pend===1?'person is':'people are'} waiting for approval. Pick their access below.`):null,tbl,
+  rc(box,pend?h('p',{class:'over'},`${pend} ${pend===1?'person is':'people are'} waiting for approval. Pick their access below.`):null,tbl,
     h('h4',{class:'flabel',style:'margin:14px 0 6px'},'Add a user manually'),
     h('div',{class:'rp-row'},em,rl,h('label',{style:'display:flex;gap:5px;align-items:center'},mk,'Create a password login and email them a link to set their password'),add),
     h('p',{class:'hint'},'Without the login, they can sign in with Google (if it’s a Google account) or click “Create an account” with this same email, and they’ll get the access you chose here. The owner set in the database rules is always an Admin.'));}
@@ -607,7 +645,7 @@ function gate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',{i
     signin:[h('button',{class:'primary',onclick:()=>Auth.login()},'Sign in with Microsoft')],
     folder:[h('button',{onclick:()=>Auth.signOut()},'Use a different account'),h('button',{class:'primary',onclick:()=>{P.set('folderLink',fl.value.trim());P.set('webLoc',null);location.reload();}},'Try again')],
     error:[h('button',{class:'primary',onclick:()=>Auth.login()},'Sign in again')]}[kind];
-  g.replaceChildren(h('div',{class:'modal',role:'dialog'},h('div',{class:'modal-h'},h('h2',{},'40K Event Tracker')),h('div',{class:'modal-b',style:'display:block'},body),h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns)));}
+  g.replaceChildren(h('div',{class:'modal',role:'dialog'},h('div',{class:'modal-h'},h('h2',{},'40K Event Planner')),h('div',{class:'modal-b',style:'display:block'},body),h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns)));}
 async function webStart(){if(!clientId()){gate('setup');return false;}
   try{await Auth.handleRedirect();}catch(e){gate('error',e.message);return false;}
   let ok=false;try{ok=!!(await Auth.access());}catch(e){}
@@ -617,11 +655,11 @@ async function webStart(){if(!clientId()){gate('setup');return false;}
   catch(e){if(e.auth){gate('signin');return false;}gate('error',e.message);return false;}
   try{await locateFolder();}catch(e){gate('folder',e.status===404||e.status===403?'The “40K Events Tracker” folder was not found for this account, or it has not been shared with you.':e.message);return false;}
   $('#gate')?.remove();
-  $('.toolbar').append(h('button',{title:`Signed in as ${GB.name}`,onclick:()=>{if(confirm('Sign out of the 40K Event Tracker?'))Auth.signOut();}},'Sign out'));
+  $('.toolbar').append(h('button',{title:`Signed in as ${GB.name}`,onclick:()=>{if(confirm('Sign out of the 40K Event Planner?'))Auth.signOut();}},'Sign out'));
   return true;}
 
 async function load(){const d=await BE.data();
-  S.user=d.user;S.dataDir=d.dataDir;S.stamp=d.stamp;S.diskTs={};for(const t of ['events','organizers','types','venues','plans','reports','charts']){S.tables[t]=d.tables[t]||[];const m=S.diskTs[t]={};for(const r of S.tables[t])m[r.id]=r._updated||'';}
+  S.user=d.user;S.dataDir=d.dataDir;S.stamp=d.stamp;S.diskTs={};S._pl=null;for(const t of ['events','organizers','types','venues','plans','reports','charts','places']){S.tables[t]=d.tables[t]||[];const m=S.diskTs[t]={};for(const r of S.tables[t])m[r.id]=r._updated||'';}
   for(const [t,rows] of Object.entries(d.tables||{}))if(!S.diskTs[t]){const m=S.diskTs[t]={};for(const r of rows)m[r.id]=r._updated||'';}
   indexOrgs();lastSync=new Date();online=true;
   migrateVenues();
@@ -652,7 +690,7 @@ async function saveRecs(table,recs){
   recs=recs.map(r=>{const o={};for(const [k,v] of Object.entries(r))if(!k.startsWith('_')||k==='_deleted')o[k]=v==null?'':String(v);return o;});
   const arr=S.tables[table];
   for(const r of recs){const i=arr.findIndex(x=>x.id===r.id);if(r._deleted==='1'){if(i>=0)arr.splice(i,1);}else if(i>=0)arr[i]=r;else arr.push(r);}
-  if(table==='organizers'||table==='venues')indexOrgs();
+  if(table==='organizers'||table==='venues'||table==='places')indexOrgs();
   const ob=outbox();ob.push({table,records:recs,at:new Date().toISOString()});setOutbox(ob);const hadErr=!!saveErr;updateStatus();
   if(!(await flushOutbox())){if(!hadErr){alert(IS_LOCAL?"This change couldn't be written to the shared folder yet, so it has been kept safely on this PC.\n\nIt will be saved automatically as soon as possible. If the dot at the top right stays red, close and reopen the app; your changes will be saved when it opens.":"This change couldn't be saved to OneDrive yet (you may be offline), so it has been kept in this browser.\n\nIt will be saved automatically when OneDrive can be reached. Please reopen this page on the same browser if you close it before then.");}}
   updateStatus();}
@@ -809,19 +847,20 @@ class Grid{
 }
 
 /* ---------- pop-up form for one event / plan (fields run top to bottom) ---------- */
-function formSections(table){if(table==='plans')return [['Plan',PF.slice(0,5).map(f=>f.k)],['Venue & costs',PF.slice(5,15).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Notes',['notes']]];
-  return [['Event',['date','endDate','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Attendance',['attending','tickets','capacity','venueCost']],
+function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','date','_overlap','venueId']],['Venue & costs',PF.slice(5,15).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Notes',['notes']]];
+  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Address',['_addrpick','street','city','postal','_addrnote']],['Attendance',['attending','tickets','capacity','venueCost']],
     ['Venue details & costs',['venueCapacity','rentalDays','costPerDay','tableRental','tableRentalCost','tablePurchaseCost','chairRental','chairRentalCost','chairPurchaseCost']],['Tickets & forecast',['ticketPrice','projected']]];}
-function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));
+function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));fmap._overlap={k:'_overlap',l:'',t:'overlap'};fmap._addrpick={k:'_addrpick',l:'Address to use',t:'addrpick'};fmap._addrnote={k:'_addrnote',l:'',t:'addrnote'};
   const isNew=!existing;const draft=existing?{...existing}:{id:uid()};
   if(isNew&&table==='events'){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d=S.to;draft.date=d;draft.endDate=d;}
-  if(isNew){const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){draft.organizerId=only[0];if(table==='events'){const o=S.orgMap[only[0]];draft.primaryContact=o.primaryContact||'';draft.secondaryContact=o.secondaryContact||'';}}}
+  if(isNew){const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){draft.organizerId=only[0];if(table==='events'){const o=S.orgMap[only[0]];draft.primaryContact=o.primaryContact||'';draft.secondaryContact=o.secondaryContact||'';const a0=orgAddrs(o)[0];if(a0){draft.street=a0.street||'';draft.city=a0.city||'';draft.postal=a0.postal||'';}}}}
   const body=h('div',{class:'rform'});
   const opt=(v,l)=>h('option',{value:v},l);const yn=()=>[opt('',''),opt('Yes','Yes'),opt('No','No')];
   function input(f){const v=draft[f.k]??'';const set=val=>{draft[f.k]=val;modalDirty=true;};
-    const changed=val=>{set(val);let redraw=false;
+    const changed=val=>{set(val);let redraw=false;if(table==='events'&&(f.k==='street'||f.k==='city'||f.k==='postal')){refreshAddr();calc();return;}
       if(f.k==='date'||f.k==='type'){draft.endDate=autoEnd(draft)||draft.endDate||'';redraw=true;}
-      if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val];draft.primaryContact=o?.primaryContact||'';draft.secondaryContact=o?.secondaryContact||'';redraw=true;}
+      if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val],prev=S.orgMap[v];draft.primaryContact=o?.primaryContact||'';draft.secondaryContact=o?.secondaryContact||'';
+        const wasOrg=!(draft.street||draft.city)||orgAddrs(prev).some(a=>sameAddr(a,draft));if(wasOrg&&!forceNew){const a=orgAddrs(o)[0];draft.street=a?.street||'';draft.city=a?.city||'';draft.postal=a?.postal||'';}redraw=true;}
       if(f.k==='venueId'){applyVenue(draft,val);redraw=true;}
       if(redraw)draw();else calc();};
     const a={id:'rf-'+f.k,'aria-label':f.l,value:v,oninput:e=>{set(e.target.value);calc();},onchange:e=>changed(e.target.value.trim?e.target.value.trim():e.target.value)};
@@ -833,9 +872,32 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
       case 'contact':{const o=S.orgMap[draft.organizerId];const mine=[o?.primaryContact,o?.secondaryContact].filter(Boolean);const all=new Set();
         for(const x of S.tables.organizers){x.primaryContact&&all.add(x.primaryContact);x.secondaryContact&&all.add(x.secondaryContact);}const others=[...all].filter(c=>!mine.includes(c)).sort();
         return h('select',a,opt('',''),mine.length?h('optgroup',{label:o.name||'This organizer'},mine.map(c=>opt(c,c))):null,others.length?h('optgroup',{label:'Other contacts'},others.map(c=>opt(c,c))):null,v&&![...mine,...others].includes(v)?opt(v,v):null);}
+      case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
+      case 'overlap':return overlapEl;
+      case 'addrnote':return addrNoteEl;
+      case 'addrpick':{const o=S.orgMap[draft.organizerId],l=oAddrs(),idx=addrIdx();const cur=forceNew?'new':idx>=0?'o:'+idx:((draft.city||draft.street)?'new':'');
+        const sel=h('select',{id:'rf-_addrpick','aria-label':'Address to use',value:cur,onchange:e=>{const val=e.target.value;modalDirty=true;
+            if(val.startsWith('o:')){const a=l[+val.slice(2)];forceNew=false;draft.street=a.street||'';draft.city=a.city||'';draft.postal=a.postal||'';draw();}
+            else if(val==='new'){forceNew=true;draft.street='';draft.city='';draft.postal='';draw();setTimeout(()=>{const x=document.getElementById('rf-street');x&&x.focus();},0);}
+            else{forceNew=false;draft.street='';draft.city='';draft.postal='';draw();}}},
+          opt('','— none —'),l.length?h('optgroup',{label:`${o?.name||'Organizer'} addresses`},l.map((a,i)=>opt('o:'+i,addrLine(a)))):null,opt('new','Different address…'));addrSel=sel;return sel;}
       default:return h('input',{...a,type:'text'});}}
+  const overlapEl=h('div',{class:'overlapbox'}),addrNoteEl=h('div',{class:'hint'});let forceNew=false,addrSel=null;
+  const oAddrs=()=>orgAddrs(S.orgMap[draft.organizerId]);const addrIdx=()=>oAddrs().findIndex(a=>sameAddr(a,draft));
+  function refreshOverlap(){const hits=draft.date?overlapsOf(draft):[];overlapEl.className='overlapbox'+(hits.length?' warn':'');
+    if(!draft.date){overlapEl.replaceChildren();return;}
+    if(!hits.length){overlapEl.replaceChildren(h('span',{class:'hint'},'✓ Nothing else in the Planner on these dates.'));return;}
+    rc(overlapEl,h('b',{},`⚠ ${hits.length} other ${hits.length===1?'event is':'events are'} on at the same time:`),
+      h('ul',{},hits.slice(0,8).map(x=>h('li',{},`${x.name||'Untitled'}${orgName(x.organizerId)?' — '+orgName(x.organizerId):''} · ${fmtRange(x.date,x.end)}${x.city?' · '+x.city:''}${x._kind==='plan'?' (planned, not locked in)':''}`))),hits.length>8?h('div',{class:'hint'},`+${hits.length-8} more`):null);}
+  function refreshAddr(){if(table!=='events')return;const o=S.orgMap[draft.organizerId];const idx=addrIdx();
+    if(addrSel&&addrSel.isConnected&&!forceNew)addrSel.value=idx>=0?'o:'+idx:((draft.city||draft.street)?'new':'');
+    let t;if(!(draft.city||draft.street))t=o?(oAddrs().length?'Pick one of this organizer’s addresses, or choose “Different address…”.':`${o.name||'This organizer'} has no saved address yet. The one you enter here will be saved to it.`):'Choose an organizer first to use its saved addresses.';
+    else if(idx>=0)t=`Using a saved address for ${o?.name||'the organizer'}.`;
+    else t=o?`A different address. It will also be saved to ${o.name||'the organizer'} so you can pick it next time.`:'Choose an organizer to save this address to it for next time.';
+    if(draft.city&&!findPlace(draft.city))t+=` “${draft.city}” isn’t in the Places list yet, so this event won’t show on the Map until you add it (Places…).`;addrNoteEl.textContent=t;}
   const calcEl=h('div',{class:'calcline'});
-  function calc(){const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`];
+
+  function calc(){refreshOverlap();refreshAddr();const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`];
     if(c.total>0&&price>0)parts.push('Attendees needed: '+TARGETS.map(T=>`${T.l} <b>${peopleNeeded(draft,T.p)}</b>`).join(' · '));
     else if(c.total>0)parts.push('Add a ticket price to see attendees needed.');
     if(c.total>0&&proj>0)parts.push(`Ticket price needed for ${proj} attendees: break-even <b>${money(revNeeded(c.total,0)/proj)}</b> · 50% profit <b>${money(revNeeded(c.total,.5)/proj)}</b>`);
@@ -847,7 +909,7 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
   draw();
   const save=async()=>{const r={...draft};for(const k in r)if(typeof r[k]==='string')r[k]=r[k].trim();
     if(!r.name&&!confirm('This has no name yet. Save it anyway?'))return;
-    await saveRecs(table,[r]);modalDirty=false;closeModal();if(onSaved)onSaved(r);};
+    await saveRecs(table,[r]);if(table==='events'&&r.city)learnAddress(r);modalDirty=false;closeModal();if(onSaved)onSaved(r);};
   openModal(isNew?(table==='plans'?'New planning event':'New event'):(table==='plans'?'Edit plan':'Edit event')+(existing.name?` — ${existing.name}`:''),body,
     [h('span',{class:'hint'},'Need a new organizer, type or venue? Add it with the toolbar buttons first.'),h('span',{class:'spacer'}),h('button',{onclick:()=>{if(!modalDirty||confirm('Discard these changes?'))closeModal();}},'Cancel'),h('button',{class:'primary',onclick:save},isNew?(table==='plans'?'Add plan':'Add event'):'Save changes')]);
   setTimeout(()=>{const el=document.getElementById(isNew&&table==='events'?'rf-date':'rf-name');el&&el.focus();},0);}
@@ -860,9 +922,11 @@ function evEditor(rec,f){return cellEditor('events',()=>evGrid,rec,f);}
 function cellEditor(table,getGrid,rec,f){const id=rec.id,v=rec[f.k]??'';
   const commit=val=>{const cur=curRec(table,id);if(!cur||(cur[f.k]??'')===val)return;let r={...cur,[f.k]:val};
     if(f.k==='date'||f.k==='type')r.endDate=autoEnd(r);
-    if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val];r.primaryContact=o?.primaryContact||'';r.secondaryContact=o?.secondaryContact||'';}
+    if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val],prev=S.orgMap[cur.organizerId];r.primaryContact=o?.primaryContact||'';r.secondaryContact=o?.secondaryContact||'';
+      if(!(cur.street||cur.city)||orgAddrs(prev).some(a=>sameAddr(a,cur))){const a=orgAddrs(o)[0];r.street=a?.street||'';r.city=a?.city||'';r.postal=a?.postal||'';}}
     if(f.k==='venueId')r=applyVenue(r,val);
-    saveRecs(table,[r]);setTimeout(()=>{getGrid()?.refreshRow(id);if(table==='plans')schedulePlanCharts();},0);};
+    saveRecs(table,[r]);if(table==='events'&&(f.k==='street'||f.k==='city'||f.k==='postal'))debounceSave('learn|'+id,()=>{const c=curEvent(id);c&&learnAddress(c);},3500);
+    setTimeout(()=>{getGrid()?.refreshRow(id);if(table==='plans')schedulePlanCharts();},0);};
   const key=table+'|'+id+'|'+f.k;const a={'aria-label':f.l,value:v,onchange:e=>{cancelSave(key);commit(e.target.tagName==='SELECT'?e.target.value:e.target.value.trim());},
     oninput:e=>{if(e.target.tagName!=='SELECT'){const el=e.target;debounceSave(key,()=>commit(el.value.trim()));}}};
   const sel=(opts)=>h('select',a,opts);
@@ -879,6 +943,7 @@ function cellEditor(table,getGrid,rec,f){const id=rec.id,v=rec[f.k]??'';
       return sel([h('option',{value:''},''),mine.length?h('optgroup',{label:o.name||'This organizer'},mine.map(c=>h('option',{value:c},c))):null,
         others.length?h('optgroup',{label:'Other contacts'},others.map(c=>h('option',{value:c},c))):null,v&&!known.has(v)?h('option',{value:v},v):null]);}
     case 'type':{const ts=typeList();return sel([h('option',{value:''},''),...ts.map(t=>h('option',{value:t},t)),v&&!ts.includes(v)?h('option',{value:v},v):null]);}
+    case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
     default:return h('input',{...a,type:'text'});}}
 const fieldText=f=>f.t==='org'?r=>orgName(r[f.k]):f.t==='venue'?r=>venueName(r[f.k]):undefined;
 function evCols(){const cols=EF.map(f=>({...f,render:r=>evEditor(r,f),text:fieldText(f)}));
@@ -886,12 +951,14 @@ function evCols(){const cols=EF.map(f=>({...f,render:r=>evEditor(r,f),text:field
   cols.push({k:'_capuse',l:'Capacity Used %',t:'calc',w:100,nv:r=>METRICS.capUse.ev(r)??-1,text:r=>pc(METRICS.capUse.ev(r))});
   cols.push({k:'_sold',l:'Tickets Sold %',t:'calc',w:100,nv:r=>METRICS.fill.ev(r)??-1,text:r=>pc(METRICS.fill.ev(r))});
   cols.push({k:'_total',l:'Total Cost',t:'calc',w:115,nv:r=>costs(r).total,text:r=>{const c=costs(r).total;return c?money(c):''}});
+  cols.push({k:'_clash',l:'Same-time events',t:'calc',w:140,nv:r=>overlapsOf(r).length,text:r=>{const n=overlapsOf(r).length;return n?n+' overlapping':''},
+    render:r=>{const o=overlapsOf(r);return o.length?h('span',{class:'over',title:o.map(x=>(x.name||'Untitled')+' · '+fmtRange(x.date,x.end)+(x._kind==='plan'?' (planned)':'')).join('\n')},'⚠ '+o.length+' overlapping'):'';}});
   for(const T of TARGETS)cols.push({k:'_n'+T.k,l:'Need: '+T.l,t:'calc',w:108,nv:r=>peopleNeeded(r,T.p)??0,text:r=>{const n=peopleNeeded(r,T.p);return n==null?'':String(n)},
     render:r=>{const n=peopleNeeded(r,T.p);if(n==null)return '';const cap=capOf(r);return h('span',{class:cap&&n>cap?'over':'',title:cap&&n>cap?`More than capacity (${cap})`:'Attendees needed at the ticket price'},n.toLocaleString());}});
   return cols;}
 let evGrid=null;
 function addEvent(){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d=S.to;const e={id:uid(),date:d,endDate:d};
-  const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){const o=S.orgMap[only[0]];e.organizerId=o.id;e.primaryContact=o.primaryContact||'';e.secondaryContact=o.secondaryContact||'';}
+  const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){const o=S.orgMap[only[0]];e.organizerId=o.id;e.primaryContact=o.primaryContact||'';e.secondaryContact=o.secondaryContact||'';const a0=orgAddrs(o)[0];if(a0){e.street=a0.street||'';e.city=a0.city||'';e.postal=a0.postal||'';}}
   saveRecs('events',[e]);evGrid.pinned.add(e.id);evGrid.renderBody();evGrid.focusRow(e.id);}
 function renderTable(){const v=$('#view-table');
   if(!evGrid){evGrid=new Grid({cols:evCols(),rows:()=>viewEvents(true),all:()=>S.tables.events,get:curEvent,hidden:P.get('evHidden',[]),onCols:hd=>P.set('evHidden',hd),
@@ -905,7 +972,7 @@ function renderTable(){const v=$('#view-table');
 /* ---------- organizers / types managers ---------- */
 function listManager({title,table,fields,hint,addLabel,afterSave}){
   const work=S.tables[table].map(o=>({...o}));const removed=[];
-  const g=new Grid({cols:fields.map(f=>({...f,t:f.t||'text',render:r=>f.t==='color'?h('input',{type:'color','aria-label':f.l,title:'Colour used for this organizer in charts and the calendar',value:r.color||orgColor(r.id),oninput:e=>{r.color=e.target.value;modalDirty=true;},style:'width:100%;height:29px;padding:1px 4px;border:none;background:transparent;cursor:pointer'}):f.t==='yn'?h('select',{'aria-label':f.l,value:r[f.k]||'',onchange:e=>{r[f.k]=e.target.value;modalDirty=true;}},h('option',{value:''},''),h('option',{value:'Yes'},'Yes'),h('option',{value:'No'},'No')):h('input',{type:f.t==='num'||f.t==='money'?'number':'text',min:f.t==='num'||f.t==='money'?'0':null,step:f.t==='money'?'0.01':f.t==='num'?'1':null,'aria-label':f.l,value:r[f.k]||'',oninput:e=>{r[f.k]=e.target.value;modalDirty=true;}})})),
+  const g=new Grid({cols:fields.map(f=>({...f,t:f.t||'text',text:f.t==='addr'?(r=>orgAddrs(r).map(addrLine).join(' | ')):undefined,render:r=>f.t==='addr'?addrCell(r,()=>g.refreshRow(r.id)):f.t==='color'?h('input',{type:'color','aria-label':f.l,title:'Colour used for this organizer in charts and the calendar',value:r.color||orgColor(r.id),oninput:e=>{r.color=e.target.value;modalDirty=true;},style:'width:100%;height:29px;padding:1px 4px;border:none;background:transparent;cursor:pointer'}):f.t==='yn'?h('select',{'aria-label':f.l,value:r[f.k]||'',onchange:e=>{r[f.k]=e.target.value;modalDirty=true;}},h('option',{value:''},''),h('option',{value:'Yes'},'Yes'),h('option',{value:'No'},'No')):h('input',{type:f.t==='num'||f.t==='money'?'number':'text',min:f.t==='num'||f.t==='money'?'0':null,step:f.t==='money'?'0.01':f.t==='num'?'1':null,'aria-label':f.l,value:r[f.k]||'',oninput:e=>{r[f.k]=e.target.value;modalDirty=true;}})})),
     rows:()=>work,get:id=>work.find(x=>x.id===id),sort:{k:'name',dir:1},actW:44,empty:'Nothing here yet — click “'+addLabel+'”.',
     barFirst:[h('button',{class:'primary',onclick:()=>{const n={id:uid(),name:''};work.push(n);g.pinned.add(n.id);g.renderBody();g.focusRow(n.id);}},addLabel)],
     actions:r=>h('button',{class:'icon',title:'Delete',onclick:()=>{if(!confirm(`Delete “${r.name||'(blank)'}”?`))return;work.splice(work.indexOf(r),1);removed.push(r);g.renderBody();}},'🗑')});
@@ -920,7 +987,7 @@ function listManager({title,table,fields,hint,addLabel,afterSave}){
   openModal(title,g.el,[h('span',{class:'hint'},hint),h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:save},'Save')],true);
   setTimeout(()=>{if(!work.length&&canEdit()){$('.modal .gridbar button.primary').click();}},0);}
 function manageOrgs(){listManager({title:'Organizers',table:'organizers',fields:OF,addLabel:'+ Add organizer',
-  hint:'Organizers and their contacts fill the Organizer / Contact dropdowns. Picking an organizer in the events table fills in its contacts.'});}
+  hint:'Organizers, their contacts and addresses fill the dropdowns. Picking an organizer in the events table fills in its contacts and address. Addresses used on events are added here automatically.'});}
 function manageVenues(){listManager({title:'Venues',table:'venues',fields:VF,addLabel:'+ Add venue',
   hint:'Venues fill the Venue dropdowns. Picking a venue on an event or plan copies these details into it (you can still adjust them there).',
   afterSave:async(changed,orig)=>{const ids=new Set(changed.filter(v=>orig.has(v.id)&&VENUE_KEYS.some(k=>(orig.get(v.id)[k]||'')!==(v[k]||''))).map(v=>v.id));if(!ids.size)return;
@@ -1462,7 +1529,7 @@ function lockIn(p){if(!p)return;if(!p.date&&!confirm('This plan has no date yet.
   if(!confirm(`Lock in “${p.name||'this plan'}” as a real event?\n\nIt will be added to the events table (and Forecasting) with this plan’s venue, costs, ticket price and projected attendance. The plan stays here for reference.`))return;
   const o=S.orgMap[p.organizerId];const e={id:uid(),name:p.name||'',organizerId:p.organizerId||'',primaryContact:o?.primaryContact||'',secondaryContact:o?.secondaryContact||'',type:p.type||'',date:p.date||'',venueId:p.venueId||'',
     venueCost:p.venueCost||'',ticketPrice:p.ticketPrice||'',projected:p.projected||'',capacity:p.venueCapacity||''};
-  for(const k of VENUE_KEYS)e[k]=p[k]||'';e.endDate=autoEnd(e);
+  for(const k of VENUE_KEYS)e[k]=p[k]||'';e.endDate=autoEnd(e);{const a0=orgAddrs(o)[0];if(a0){e.street=a0.street||'';e.city=a0.city||'';e.postal=a0.postal||'';}}
   saveRecs('events',[e]);saveRecs('plans',[{...p,lockedEventId:e.id,notes:((p.notes||'')+(p.notes?' · ':'')+'Locked in '+today()).trim()}]);
   S.fcEvent=e.id;P.set('fcEvent',e.id);if(confirm('Locked in. Open it in Forecasting now?'))setView('forecast');else{planGrid.renderBody();schedulePlanCharts();}}
 function renderPlanning(){const v=$('#view-planning');
@@ -1556,7 +1623,7 @@ function renderForecast(){const v=$('#view-forecast');const t0=today();const evs
 function csvCell(v){v=String(v??'');return /[",\r\n]/.test(v)||/^\s|\s$/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function toCSV(rows){return rows.map(r=>r.map(csvCell).join(',')).join('\r\n');}
 function download(text,fn){const b=new Blob(['﻿'+text],{type:'text/csv'});const a=h('a',{href:URL.createObjectURL(b),download:fn});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
-const KINDS={events:{f:()=>EF,l:'events'},plans:{f:()=>PF,l:'planning events'},organizers:{f:()=>OF,l:'organizers'},types:{f:()=>TF,l:'event types'},venues:{f:()=>VF,l:'venues'}};
+const KINDS={places:{f:()=>PLF,l:'places'},events:{f:()=>EF,l:'events'},plans:{f:()=>PF,l:'planning events'},organizers:{f:()=>OF,l:'organizers'},types:{f:()=>TF,l:'event types'},venues:{f:()=>VF,l:'venues'}};
 function exportRecs(rows,fields,name,calc){const hdr=['ID',...fields.map(f=>f.l),...(calc?['Total Cost',...TARGETS.map(T=>'Need: '+T.l)]:[])];
   const cell=(r,f)=>f.t==='org'?orgName(r[f.k]):f.t==='venue'?venueName(r[f.k]):(r[f.k]||'');
   download(toCSV([hdr,...rows.map(r=>[r.id,...fields.map(f=>cell(r,f)),...(calc?[costs(r).total||'',...TARGETS.map(T=>peopleNeeded(r,T.p)??'')]:[])])]),`${name}-${today()}.csv`);}
@@ -1566,11 +1633,12 @@ function exportMenu(btn){const go=(fn)=>()=>{closePopup();fn();};openPopup(btn,h
   h('button',{class:'link',onclick:go(()=>exportRecs(planGrid?planGrid.rows():S.tables.plans,PF,'planning-events',1))},'Planning events'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.organizers,OF,'organizers'))},'Organizers'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.types,TF,'event-types'))},'Event types'),
-  h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.venues,VF,'venues'))},'Venues'),h('hr'),
+  h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.venues,VF,'venues'))},'Venues'),
+  h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.places,PLF,'places'))},'Places'),h('hr'),
   h('button',{class:'link',onclick:go(fullBackup)},'Full backup — everything (.json)')));}
 function fullBackup(){const t={};for(const k of FB_TABLES)t[k]=(S.tables[k]||[]).map(r=>{const o={...r};delete o._updated;delete o._by;return o;});
   saveBlob(new Blob([JSON.stringify({app:'40k-event-tracker',version:1,created:new Date().toISOString(),tables:t},null,1)],{type:'application/json'}),'40k-tracker-backup-'+today()+'.json');}
-async function restoreBackup(text){let d;try{d=JSON.parse(text);}catch{alert('That file is not a 40K Event Tracker backup.');return;}if(!d||d.app!=='40k-event-tracker'||!d.tables){alert('That file is not a 40K Event Tracker backup.');return;}
+async function restoreBackup(text){let d;try{d=JSON.parse(text);}catch{alert('That file is not a 40K Event Planner backup.');return;}if(!d||d.app!=='40k-event-tracker'||!d.tables){alert('That file is not a 40K Event Planner backup.');return;}
   const counts=FB_TABLES.map(k=>[k,(d.tables[k]||[]).length]).filter(x=>x[1]);if(!counts.length){alert('The backup is empty.');return;}
   if(!confirm('Restore this backup?\n\n'+counts.map(([k,n])=>`${n} ${KINDS[k]?.l||k}`).join('\n')+'\n\nRecords with the same ID are replaced by the backup copy; anything else is kept.'))return;
   for(const [k] of counts)await saveRecs(k,d.tables[k].filter(r=>r&&r.id));renderAll();alert('Backup restored.');}
@@ -1585,7 +1653,7 @@ function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=fals
 function normDate(s){s=(s||'').trim();if(!s)return '';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const d=new Date(s);return isNaN(d)?s:iso(d);}
 async function importCSV(kind,text){const rows=parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));if(rows.length<2){alert('That file has no data rows.');return;}
   const fields=KINDS[kind].f();const norm=s=>s.trim().toLowerCase().replace(/[^a-z0-9]/g,'');const isEv=kind==='events'||kind==='plans';
-  const alias={eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
+  const alias={address:'street',streetaddress:'street',town:'city',postalcode:'postal',zip:'postal',eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
   const map={};rows[0].forEach((hd,i)=>{const n=norm(hd);if(n==='id'){map[i]='id';return;}const f=fields.find(f=>norm(f.l)===n||norm(f.k)===n);const k=f?f.k:alias[n];if(k&&fields.some(f=>f.k===k)&&!Object.values(map).includes(k))map[i]=k;});
   if(!Object.values(map).some(k=>k!=='id')){alert('None of the column headers matched. Export a file first to see the expected headers.');return;}
   const existing=S.tables[kind];const out=[],newOrgs=[],newVenues=[];let upd=0;
@@ -1604,18 +1672,252 @@ async function importCSV(kind,text){const rows=parseCSV(text).filter(r=>r.some(c
   if(newOrgs.length)await saveRecs('organizers',newOrgs);if(newVenues.length)await saveRecs('venues',newVenues);await saveRecs(kind,out);renderAll();}
 $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(importKind==='backup')await restoreBackup(await f.text());else await importCSV(importKind,await f.text());}catch(err){alert('Import failed: '+err.message);}});
 
+/* ---------- Addresses ---------- */
+const rc=(el,...kids)=>el.replaceChildren(...kids.flat(9).filter(x=>x!=null&&x!==false));
+const normA=s=>String(s||'').toLowerCase().replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+function orgAddrs(o){let a=[];try{a=JSON.parse((o&&o.addresses)||'[]');}catch{}return Array.isArray(a)?a.filter(x=>x&&(x.street||x.city)):[];}
+const addrLine=a=>[a.street,a.city,a.postal].filter(Boolean).join(', ');
+const sameAddr=(a,b)=>normA(a.street)===normA(b.street)&&normA(a.city)===normA(b.city);
+// An address typed on an event that the organizer doesn't have yet is added to the organizer, so it can be picked next time.
+function learnAddress(e){const o=S.orgMap[e.organizerId];if(!o||!normA(e.city))return false;
+  const list=orgAddrs(o);const a={street:(e.street||'').trim(),city:(e.city||'').trim(),postal:(e.postal||'').trim()};
+  const hit=list.find(x=>sameAddr(x,a));
+  if(hit){if(!hit.postal&&a.postal){hit.postal=a.postal;saveRecs('organizers',[{...o,addresses:JSON.stringify(list)}]);return true;}return false;}
+  const i=a.street?list.findIndex(x=>!normA(x.street)&&normA(x.city)===normA(a.city)):-1;
+  if(i>=0)list[i]=a;else list.push(a);
+  saveRecs('organizers',[{...o,addresses:JSON.stringify(list)}]);return true;}
+function addrCell(r,refresh){const l=orgAddrs(r);return h('button',{class:'link',title:'Edit this organizer’s addresses',onclick:e=>openAddrEditor(e.currentTarget,r,refresh)},
+  l.length?`${l.length>1?l.length+' · ':''}${addrLine(l[0])}${l.length>1?' …':''}`:'+ Add address…');}
+function openAddrEditor(anchor,r,done){const list=orgAddrs(r).map(a=>({...a}));const box=h('div',{style:'display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto'});
+  const commit=()=>{r.addresses=JSON.stringify(list.filter(a=>(a.street||'').trim()||(a.city||'').trim()));modalDirty=true;done&&done();};
+  const inp=(a,k,ph,st,extra)=>h('input',{type:'text',placeholder:ph,value:a[k]||'',style:st,'aria-label':ph,...(extra||{}),oninput:e=>{a[k]=e.target.value;commit();}});
+  const draw=()=>rc(box,...list.map((a,i)=>h('div',{class:'addrrow'},inp(a,'street','Street address','flex:2 1 180px'),inp(a,'city','City','flex:1 1 120px',{list:'citylist'}),inp(a,'postal','Postal code','flex:0 0 100px'),
+      h('button',{class:'icon',title:'Remove this address',onclick:()=>{list.splice(i,1);commit();draw();}},'🗑'))),list.length?null:h('div',{class:'hint'},'No addresses yet.'));
+  draw();
+  const pe=openPopup(anchor,h('div',{style:'width:560px;max-width:88vw'},h('div',{class:'flabel',style:'margin-bottom:6px'},`Addresses for ${r.name||'this organizer'}`),box,
+    h('div',{class:'fbtns',style:'margin-top:8px'},h('button',{onclick:()=>{list.push({street:'',city:'',postal:''});draw();const ins=box.lastChild.querySelector('input');ins&&ins.focus();}},'+ Add address'),h('button',{class:'primary',onclick:()=>{commit();closePopup();}},'Done'))));
+  pe.style.maxWidth='none';pe.style.left=Math.max(8,Math.min(parseInt(pe.style.left)||8,innerWidth-pe.offsetWidth-8))+'px';}
+
+/* ---------- Same-time check ---------- */
+function spanOf(r){const s=r.date;if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;let e=r.endDate&&r.endDate>=s?r.endDate:'';if(!e)e=r.type?isoAdd(s,typeDays(r.type)-1):s;return [s,e];}
+function overlapsOf(r){const sp=spanOf(r);if(!sp)return [];const out=[];
+  for(const [tbl,kind] of [['events','event'],['plans','plan']])for(const x of S.tables[tbl]){if(x.id===r.id||(kind==='plan'&&x.lockedEventId))continue;const q=spanOf(x);if(q&&q[0]<=sp[1]&&q[1]>=sp[0])out.push({...x,end:q[1],_kind:kind});}
+  return out.sort((a,b)=>a.date.localeCompare(b.date));}
+const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtRange(s,e){if(!s)return '';const cy=new Date().getFullYear();e=e&&e>s?e:s;const [y1,m1,d1]=s.split('-').map(Number),[y2,m2,d2]=e.split('-').map(Number);
+  const yr=(y1!==cy||y2!==cy)?`, ${y2}`:'';
+  if(s===e)return `${MS[m1-1]} ${d1}${yr}`;
+  if(y1===y2&&m1===m2)return `${MS[m1-1]} ${d1}–${d2}${yr}`;
+  return `${MS[m1-1]} ${d1}${y1!==y2?', '+y1:''}–${MS[m2-1]} ${d2}${yr}`;}
+
+/* ---------- Places: cities with a position and a population ---------- */
+// [name, region, latitude, longitude, population (approximate, around the 2021 census), other names]. You can add or correct places with “Places…”.
+const GAZ=[
+['Toronto','ON',43.653,-79.383,2794356,'scarborough|etobicoke|north york|east york|york'],['Ottawa','ON',45.421,-75.697,1017449,'nepean|kanata|orleans|gloucester|barrhaven|stittsville'],
+['Mississauga','ON',43.589,-79.644,717961,'streetsville|port credit|malton'],['Brampton','ON',43.731,-79.762,656480,''],['Hamilton','ON',43.256,-79.871,569353,'stoney creek|ancaster|dundas|waterdown|binbrook|flamborough'],
+['London','ON',42.984,-81.245,422324,''],['Markham','ON',43.856,-79.337,338503,'unionville|thornhill|milliken'],['Vaughan','ON',43.836,-79.498,323103,'woodbridge|maple|concord|kleinburg'],
+['Kitchener','ON',43.451,-80.492,256885,''],['Windsor','ON',42.317,-83.036,229660,''],['Richmond Hill','ON',43.883,-79.439,202022,''],['Oakville','ON',43.467,-79.687,213759,''],
+['Burlington','ON',43.325,-79.799,186948,''],['Greater Sudbury','ON',46.49,-81.01,166004,'sudbury'],['Oshawa','ON',43.897,-78.866,175383,''],['Barrie','ON',44.389,-79.69,147829,''],
+['St. Catharines','ON',43.159,-79.247,136803,'saint catharines|st catherines'],['Cambridge','ON',43.361,-80.314,138479,'galt|preston|hespeler'],['Guelph','ON',43.545,-80.248,143740,''],
+['Kingston','ON',44.231,-76.486,132485,''],['Whitby','ON',43.897,-78.943,138501,''],['Ajax','ON',43.851,-79.02,126666,''],['Milton','ON',43.518,-79.877,132979,''],
+['Thunder Bay','ON',48.382,-89.246,108843,''],['Waterloo','ON',43.466,-80.52,121436,''],['Brantford','ON',43.139,-80.264,104688,''],['Chatham-Kent','ON',42.405,-82.191,103988,'chatham|wallaceburg|blenheim'],
+['Clarington','ON',43.935,-78.688,101427,'bowmanville|courtice'],['Pickering','ON',43.838,-79.089,99186,''],['Niagara Falls','ON',43.096,-79.037,94415,''],['Newmarket','ON',44.056,-79.461,87942,''],
+['Peterborough','ON',44.304,-78.319,83651,''],['Kawartha Lakes','ON',44.358,-78.743,79247,'lindsay'],['Caledon','ON',43.867,-79.867,76581,'bolton'],['Sarnia','ON',42.974,-82.407,72047,''],
+['Sault Ste. Marie','ON',46.521,-84.346,72051,'sault ste marie|soo'],['Halton Hills','ON',43.633,-79.95,62951,'georgetown|acton'],['Aurora','ON',44.006,-79.45,62057,''],['Welland','ON',42.992,-79.248,55750,''],
+['Belleville','ON',44.163,-77.383,55071,''],['North Bay','ON',46.309,-79.461,51553,''],['Cornwall','ON',45.021,-74.73,47845,''],['Georgina','ON',44.298,-79.439,47642,'keswick|sutton'],
+['Woodstock','ON',43.131,-80.747,46705,''],['Quinte West','ON',44.108,-77.568,46560,'trenton'],['New Tecumseth','ON',44.15,-79.867,43948,'alliston|tottenham|beeton'],['Innisfil','ON',44.3,-79.62,43326,'alcona'],
+['Bradford West Gwillimbury','ON',44.117,-79.567,42880,'bradford'],['Timmins','ON',48.477,-81.33,41145,''],['Brant','ON',43.19,-80.38,39474,'paris'],['Norfolk County','ON',42.836,-80.304,67490,'simcoe|port dover|delhi'],
+['Orillia','ON',44.609,-79.42,33411,''],['Stratford','ON',43.37,-80.982,33232,''],['Fort Erie','ON',42.905,-78.936,32901,''],['Centre Wellington','ON',43.707,-80.376,31093,'fergus|elora'],
+['Orangeville','ON',43.919,-80.097,30167,''],['Leamington','ON',42.054,-82.6,29680,''],['Grimsby','ON',43.2,-79.564,28883,''],['Prince Edward County','ON',44.0,-77.2,25704,'picton|wellington'],
+['Wasaga Beach','ON',44.52,-80.017,24862,''],['Collingwood','ON',44.5,-80.217,24811,''],['Thorold','ON',43.117,-79.2,23816,''],['Brockville','ON',44.59,-75.684,22116,''],
+['Owen Sound','ON',44.569,-80.943,21612,''],['Huntsville','ON',45.327,-79.216,21147,''],['Cobourg','ON',43.96,-78.168,20519,''],['Port Colborne','ON',42.887,-79.251,20033,''],
+['Niagara-on-the-Lake','ON',43.255,-79.071,19088,''],['Tillsonburg','ON',42.859,-80.727,18615,''],['Petawawa','ON',45.9,-77.28,18160,''],['Port Hope','ON',43.951,-78.292,17500,''],
+['Bracebridge','ON',45.038,-79.308,17000,''],['Greater Napanee','ON',44.25,-76.95,16900,'napanee'],['Pembroke','ON',45.826,-77.11,16326,''],['Midland','ON',44.75,-79.883,16900,''],
+['Kincardine','ON',44.176,-81.634,12900,''],['Carleton Place','ON',45.138,-76.145,12500,''],['Elliot Lake','ON',46.383,-82.65,11372,''],['Hawkesbury','ON',45.608,-74.608,10200,''],
+['Arnprior','ON',45.435,-76.35,9500,''],['Smiths Falls','ON',44.9,-76.02,9254,''],['Kapuskasing','ON',49.417,-82.433,8057,''],['Goderich','ON',43.742,-81.714,7993,''],
+['Kirkland Lake','ON',48.15,-80.03,7750,''],['Fort Frances','ON',48.61,-93.4,7466,''],['Dryden','ON',49.783,-92.837,7388,''],['Parry Sound','ON',45.347,-80.036,6879,''],['Hearst','ON',49.69,-83.67,4794,''],
+['Kenora','ON',49.767,-94.489,14967,''],['Perth','ON',44.9,-76.25,6000,''],
+['Montreal','QC',45.5017,-73.5673,1762949,''],['Quebec City','QC',46.8139,-71.208,549459,'quebec'],['Laval','QC',45.6066,-73.7124,438366,''],['Gatineau','QC',45.4765,-75.7013,291041,'hull'],
+['Longueuil','QC',45.5312,-73.5181,254483,''],['Sherbrooke','QC',45.4042,-71.8929,172950,''],['Trois-Rivières','QC',46.3432,-72.5433,139163,''],
+['Winnipeg','MB',49.8951,-97.1384,749607,''],['Calgary','AB',51.0447,-114.0719,1306784,''],['Edmonton','AB',53.5461,-113.4938,1010899,''],['Vancouver','BC',49.2827,-123.1207,662248,''],
+['Saskatoon','SK',52.1332,-106.67,266141,''],['Regina','SK',50.4452,-104.6189,226404,''],['Halifax','NS',44.6488,-63.5752,439819,''],
+['New York','NY',40.7128,-74.006,8804190,'new york city|nyc'],['Buffalo','NY',42.8864,-78.8784,278349,''],['Rochester','NY',43.1566,-77.6088,211328,''],['Syracuse','NY',43.0481,-76.1474,148620,''],
+['Detroit','MI',42.3314,-83.0458,639111,''],['Cleveland','OH',41.4993,-81.6944,372624,''],['Toledo','OH',41.6528,-83.5379,270871,''],['Pittsburgh','PA',40.4406,-79.9959,302971,''],
+['Chicago','IL',41.8781,-87.6298,2746388,''],['Boston','MA',42.3601,-71.0589,675647,''],['Minneapolis','MN',44.9778,-93.265,429954,''],
+['London','UK',51.5074,-0.1278,8799800,''],['Paris','France',48.8566,2.3522,2165423,'']];
+const slugK=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const nk=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\bsaint\b/g,'st').replace(/\bsainte\b/g,'ste').replace(/[.'’]/g,'').replace(/[-,]/g,' ').replace(/\s+/g,' ').trim().replace(/( (on|ont|ontario|canada))+$/,'');
+function placesIndex(){if(S._pl)return S._pl;const list=[],byKey={},byName=new Map(),customs=[];
+  const setN=(k,p,over)=>{if(k&&(over||!byName.has(k)))byName.set(k,p);};
+  for(const r of S.tables.places){const nm=(r.name||'').trim();if(!nm)continue;const lat=parseFloat(r.lat),lon=parseFloat(r.lon);
+    const p={key:r.id,name:nm.split(',')[0].trim(),disp:nm,custom:true,lat:isFinite(lat)?lat:null,lon:isFinite(lon)?lon:null,pop:hasNum(r.population)?num(r.population):null};
+    customs.push(p);byKey[p.key]=p;setN(nk(nm),p,true);}
+  for(const [name,reg,lat,lon,pop,al] of GAZ){const key='g:'+slugK(name+' '+reg);const disp=reg==='ON'?name:name+', '+reg;const ov=byName.get(nk(name));
+    if(ov&&ov.custom&&!ov.disp.includes(',')&&reg==='ON'){byKey[key]=ov;if(ov.pop==null)ov.pop=pop;if(ov.lat==null){ov.lat=lat;ov.lon=lon;}continue;}   // your own entry replaces the built-in one
+    const p={key,name,disp,region:reg,lat,lon,pop};byKey[key]=p;list.push(p);setN(nk(name),p);setN(nk(disp),p);for(const a of (al||'').split('|'))a&&setN(nk(a),p);}
+  for(const p of customs){setN(nk(p.disp.split(',')[0]),p);list.push(p);}
+  return S._pl={list,byKey,byName};}
+const findPlace=city=>{const k=nk(city);return k?placesIndex().byName.get(k)||null:null;};
+function refreshCityList(){let dl=$('#citylist');if(!dl)return;const names=[...new Set(placesIndex().list.map(p=>p.disp))].sort((a,b)=>a.localeCompare(b));
+  dl.replaceChildren(...names.map(n=>h('option',{value:n})));}
+const PLF=[{k:'name',l:'City / Town (e.g. Paris, France)',w:260},{k:'lat',l:'Latitude',w:100},{k:'lon',l:'Longitude',w:100},{k:'population',l:'Population',t:'num',w:120},{k:'notes',l:'Notes',w:220}];
+function managePlaces(){listManager({title:'Places — cities, towns and their populations',table:'places',fields:PLF,addLabel:'+ Add place',
+  hint:'The Map uses these. Built-in places are already known; add other towns here (find the latitude/longitude by right-clicking the place in Google Maps). A place with the same name as a built-in one replaces it, so you can correct a population.',
+  afterSave:async()=>{S._pl=null;}});}
+
+/* ---------- Map of Ontario ---------- */
+// Web Mercator, 65536 units across the world (the same units as zoom-8 map pixels), so street-map tiles line up with the markers.
+const proj=(lon,lat)=>[(lon+180)/360*65536,(1-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/Math.PI)/2*65536];
+const ONT=[[-95.15,49.0],[-95.15,51.0],[-89.0,56.85],[-87.65,56.0],[-85.2,55.3],[-82.3,55.15],[-82.3,54.0],[-82.4,52.95],[-81.6,52.2],[-80.6,51.35],[-79.9,51.25],[-79.52,51.3],
+ [-79.52,47.8],[-79.3,47.2],[-79.1,46.7],[-78.7,46.3],[-77.1,45.85],[-76.3,45.55],[-75.7,45.4],[-74.9,45.5],[-74.68,45.0],[-75.5,44.7],[-76.2,44.35],[-76.5,44.23],[-77.2,43.9],[-77.75,44.0],[-78.15,43.95],[-78.85,43.85],
+ [-79.4,43.62],[-79.7,43.43],[-79.85,43.28],[-79.25,43.2],[-79.07,43.26],[-78.9,42.9],[-79.25,42.87],[-79.6,42.85],[-80.2,42.78],[-80.4,42.55],[-80.8,42.64],[-81.2,42.66],[-81.85,42.3],[-82.45,42.1],[-82.52,41.95],
+ [-82.7,42.03],[-83.1,42.1],[-83.05,42.3],[-82.95,42.35],[-82.55,42.6],[-82.4,43.0],[-81.75,43.3],[-81.72,43.74],[-81.63,44.17],[-81.37,44.5],[-81.65,45.25],[-81.1,44.75],[-80.95,44.57],[-80.45,44.56],[-80.22,44.5],
+ [-79.95,44.77],[-79.85,44.85],[-80.03,45.34],[-80.4,45.6],[-80.95,46.0],[-81.4,45.97],[-81.77,46.26],[-82.34,46.2],[-82.95,46.18],[-83.55,46.25],[-83.8,46.3],[-84.35,46.52],[-84.55,46.93],[-84.65,47.2],[-84.9,47.97],
+ [-85.9,48.55],[-86.4,48.72],[-87.1,48.78],[-87.5,48.83],[-88.25,49.0],[-89.25,48.38],[-89.6,48.0],[-90.8,48.25],[-91.45,48.07],[-92.0,48.3],[-92.7,48.5],[-93.3,48.6],[-94.0,48.65],[-94.6,48.72],[-94.8,49.0]];
+const ONT_D='M'+ONT.map(([lo,la])=>proj(lo,la).map(v=>v.toFixed(1)).join(',')).join('L')+'Z';
+const bbox=(lo0,la0,lo1,la1)=>{const a=proj(lo0,la1),b=proj(lo1,la0);return {x0:a[0],y0:a[1],x1:b[0],y1:b[1]};};
+const BOX_ONT=bbox(-95.8,41.5,-74.0,57.1),BOX_SOUTH=bbox(-84.4,41.7,-73.8,46.9);
+const STAT={light:{future:'#2563eb',now:'#16a34a',done:'#8a8a8a'},dark:{future:'#5b8cff',now:'#4cd964',done:'#b4b4b4'},colorblind:{future:'#0072B2',now:'#E69F00',done:'#999999'},contrast:{future:'#00ffff',now:'#ffff00',done:'#ff66ff'}};
+const STATL={future:'Upcoming',now:'Happening now',done:'Finished'},STATG={future:'●',now:'◆',done:'■'};
+const stColor=s=>STAT[theme()][s];
+function statusOf(e){const t=today(),s=e.date,en=e.endDate&&e.endDate>=s?e.endDate:s;return en<t?'done':s>t?'future':'now';}
+function poolIds(e){const c=curEvent(e.id)||e;if(!canEdit()&&S.poolLocal&&S.poolLocal[e.id])return S.poolLocal[e.id];let a=[];try{a=JSON.parse(c.poolCities||'[]');}catch{}
+  const P_=placesIndex();return [...new Set((Array.isArray(a)?a:[]).map(k=>P_.byKey[k]&&P_.byKey[k].key).filter(Boolean))];}
+function setPool(e,ids){if(canEdit())saveRecs('events',[{...(curEvent(e.id)||e),poolCities:JSON.stringify(ids)}]);else{(S.poolLocal=S.poolLocal||{})[e.id]=ids;}}
+function eventPop(e,mode){const p=findPlace(e.city);if(mode!=='pool')return p&&p.pop!=null?p.pop:null;
+  const seen=new Set(p?[p.key]:[]);let t=p&&p.pop?p.pop:0;for(const k of poolIds(e)){const q=placesIndex().byKey[k];if(q&&!seen.has(q.key)){seen.add(q.key);t+=q.pop||0;}}return seen.size?t:null;}
+const popFmt=n=>n==null?'n/a':Math.round(n).toLocaleString();
+function mapEvents(){const on=[],off=[];
+  for(const e of viewEvents(false)){const p=findPlace(e.city);
+    if(!(e.city||'').trim())off.push({e,st:statusOf(e),p:null,why:'No city entered. Add an address on the event.'});
+    else if(!p)off.push({e,st:statusOf(e),p:null,why:`“${e.city}” isn’t in the places list. Add it with Places… (it needs a latitude and longitude).`});
+    else if(p.lat==null)off.push({e,st:statusOf(e),p,why:`“${p.disp}” has no latitude/longitude yet. Add them under Places….`});
+    else on.push({e,p,st:statusOf(e)});}
+  const by=(a,b)=>(a.e.date||'').localeCompare(b.e.date||'')||(a.e.name||'').localeCompare(b.e.name||'');return {on:on.sort(by),off:off.sort(by)};}
+const fitView=(b,W,H)=>({cx:(b.x0+b.x1)/2,cy:(b.y0+b.y1)/2,w:Math.max((b.x1-b.x0)*1.06,(b.y1-b.y0)*1.06*W/H,250)});
+function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool':'city';const PL=placesIndex();const {on,off}=mapEvents();const all=[...on,...off].sort((a,b)=>(a.e.date||'').localeCompare(b.e.date||''));
+  if(!all.find(x=>x.e.id===S.mapSel))S.mapSel=(on[0]||off[0]||{e:{}}).e.id||'';
+  const NS='http://www.w3.org/2000/svg';const tileSvg=document.createElementNS(NS,'svg');tileSvg.setAttribute('class','tilesvg');tileSvg.setAttribute('aria-hidden','true');
+  const vec=h('div',{class:'mapvec'});const host=h('div',{class:'mapsvg'},tileSvg,vec);const wrap=h('div',{class:'mapwrap'},host);const side=h('div',{class:'mapside'});
+  const selIt=()=>all.find(x=>x.e.id===S.mapSel);
+  const W0=()=>wrap.clientWidth||900,H0=()=>wrap.clientHeight||620;
+  const setView=b=>{S.mapView=fitView(b,W0(),H0());drawMap();};
+  const fitSel=()=>{const it=selIt();const pts=[];if(it&&it.p&&it.p.lat!=null)pts.push(proj(it.p.lon,it.p.lat));
+    if(it&&mode==='pool')for(const k of poolIds(it.e)){const q=PL.byKey[k];if(q&&q.lat!=null)pts.push(proj(q.lon,q.lat));}
+    if(!pts.length){setView(BOX_ONT);return;}const m=120;setView({x0:Math.min(...pts.map(p=>p[0]))-m,y0:Math.min(...pts.map(p=>p[1]))-m,x1:Math.max(...pts.map(p=>p[0]))+m,y1:Math.max(...pts.map(p=>p[1]))+m});};
+  const zoomBy=(f,cx,cy)=>{const W=W0(),H=H0(),V=S.mapView,r=wrap.getBoundingClientRect();const px=cx==null?W/2:cx-r.left,py=cy==null?H/2:cy-r.top;
+    const u=V.w/W,wx=V.cx-V.w/2+px*u,wy=V.cy-(V.w*H/W)/2+py*u;const nw=Math.min(20000,Math.max(W*0.03,V.w*f)),nu=nw/W;V.w=nw;V.cx=wx-px*nu+nw/2;V.cy=wy-py*nu+(nw*H/W)/2;drawMap();};
+  const ctl=h('div',{class:'mapctl'},h('button',{title:'Zoom in',onclick:()=>zoomBy(1/1.4)},'＋'),h('button',{title:'Zoom out',onclick:()=>zoomBy(1.4)},'－'),
+    h('button',{onclick:()=>setView(BOX_ONT)},'All Ontario'),h('button',{onclick:()=>setView(BOX_SOUTH)},'Southern Ontario'),h('button',{onclick:fitSel,title:'Zoom to the selected event'+(mode==='pool'?' and its pool':'')},'Selected event'));
+  wrap.append(ctl,h('div',{class:'mapnote'},'Drag to move, scroll to zoom'),h('a',{class:'mapattr',href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener'},'© OpenStreetMap contributors'));
+  // Street-map tiles (OpenStreetMap) sit under the markers when online; offline, the outline of Ontario is shown instead.
+  const tileG=new Map();
+  function drawTiles(vx,vy,vw,vh,u){const on=S.mapTiles!==false;wrap.classList.toggle('tiles-on',on);if(!on){wrap.classList.remove('tiles-ok');tileSvg.replaceChildren();tileG.clear();return;}
+    tileSvg.setAttribute('viewBox',`${vx} ${vy} ${vw} ${vh}`);const z=Math.max(3,Math.min(15,Math.round(8-Math.log2(u)))),n=2**z,size=65536/n;
+    let g=tileG.get(z);if(!g){g=document.createElementNS(NS,'g');g._have=new Set();tileG.set(z,g);tileSvg.replaceChildren(...[...tileG.keys()].sort((a,b)=>a-b).map(k=>tileG.get(k)));}
+    const x0=Math.max(0,Math.floor(vx/size)),x1=Math.min(n-1,Math.floor((vx+vw)/size)),y0=Math.max(0,Math.floor(vy/size)),y1=Math.min(n-1,Math.floor((vy+vh)/size));
+    for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){const key=tx+'/'+ty;if(g._have.has(key))continue;g._have.add(key);
+      const im=document.createElementNS(NS,'image');im.setAttribute('href',`https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`);im.setAttribute('x',tx*size);im.setAttribute('y',ty*size);im.setAttribute('width',size*1.003);im.setAttribute('height',size*1.003);im.dataset.t=`${z}/${tx}/${ty}`;
+      im.addEventListener('load',()=>wrap.classList.add('tiles-ok'));im.addEventListener('error',()=>im.remove());g.append(im);}
+    if(tileSvg.querySelectorAll('image').length>350)for(const [k,gg] of [...tileG])if(k!==z){gg.remove();tileG.delete(k);}}
+
+  /* --- drawing --- */
+  function drawMap(){const W=W0(),H=H0();if(!S.mapView)S.mapView=fitView(BOX_ONT,W,H);const V=S.mapView,vw=V.w,vh=vw*H/W,vx=V.cx-vw/2,vy=V.cy-vh/2,u=vw/W;
+    const scr=(lon,lat)=>{const [a,b]=proj(lon,lat);return [(a-vx)/u,(b-vy)/u];};const gx=px=>(vx+px*u).toFixed(2),gy=py=>(vy+py*u).toFixed(2),L=n=>(n*u).toFixed(2);
+    const placed=[];const hit=b=>placed.some(o=>b.x<o.x+o.w&&b.x+b.w>o.x&&b.y<o.y+o.h&&b.y+b.h>o.y);const vis=(x,y)=>x>-40&&y>-40&&x<W+40&&y<H+40;
+    let evS='',poolS='',refS='',lblS='';const sel=selIt();const col=s=>stColor(s);
+    const shape=(st,x,y,r,id,title,selected)=>{const c=col(st);let g=`<g class="mk" data-ev="${esc(id)}" role="button" aria-label="${esc(title)}"><title>${esc(title)}</title>`;
+      if(selected)g+=`<circle class="ns" cx="${gx(x)}" cy="${gy(y)}" r="${L(r+5)}" fill="none" style="stroke:var(--accent)" stroke-width="2.5"/>`;
+      if(st==='future')g+=`<circle class="ns" cx="${gx(x)}" cy="${gy(y)}" r="${L(r)}" style="fill:${c};stroke:var(--bg)" stroke-width="1.5"/>`;
+      else if(st==='now'){const d=r*1.3;g+=`<polygon class="ns" points="${gx(x)},${gy(y-d)} ${gx(x+d)},${gy(y)} ${gx(x)},${gy(y+d)} ${gx(x-d)},${gy(y)}" style="fill:${c};stroke:var(--bg)" stroke-width="1.5"/>`;}
+      else g+=`<rect class="ns" x="${gx(x-r)}" y="${gy(y-r)}" width="${L(2*r)}" height="${L(2*r)}" style="fill:${c};stroke:var(--bg)" stroke-width="1.5"/>`;return g+'</g>';};
+    const groups=new Map();for(const it of on)(groups.get(it.p.key)||groups.set(it.p.key,[]).get(it.p.key)).push(it);
+    const gl=[];
+    for(const [k,items] of groups){const p=items[0].p;const [cx,cy]=scr(p.lon,p.lat);const n=items.length,ring=n>1?9+n*1.6:0;const pos=items.map((it,i)=>{const a=2*Math.PI*i/n-Math.PI/2;return [cx+Math.cos(a)*ring,cy+Math.sin(a)*ring];});
+      gl.push({p,items,cx,cy,pos,ring,hasSel:items.some(i=>i.e.id===S.mapSel)});
+      pos.forEach(([x,y])=>placed.push({x:x-10,y:y-10,w:20,h:20}));}
+    for(const g of gl)g.items.forEach((it,i)=>{const [x,y]=g.pos[i];if(vis(x,y)){const e=it.e;evS+=shape(it.st,x,y,e.id===S.mapSel?8:7,e.id,`${e.name||'Untitled'} · ${fmtRange(e.date,e.endDate)} · ${STATL[it.st]} · ${g.p.disp} · population ${popFmt(eventPop(e,mode))}`,e.id===S.mapSel);}});
+    // pool (custom mode): lines and rings to the other cities of the selected event
+    const poolLbl=[];
+    if(mode==='pool'&&sel&&sel.p&&sel.p.lat!=null){const [ex,ey]=scr(sel.p.lon,sel.p.lat);const evBy=new Map();
+      for(const x of S.tables.events){if(x.id===sel.e.id||!x.date)continue;const pp=findPlace(x.city);if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
+      for(const k of poolIds(sel.e)){const q=PL.byKey[k];if(!q||q.lat==null||q.key===sel.p.key)continue;const [qx,qy]=scr(q.lon,q.lat);const here=evBy.get(q.key)||[];
+        poolS+=`<line class="ns" x1="${gx(ex)}" y1="${gy(ey)}" x2="${gx(qx)}" y2="${gy(qy)}" style="stroke:var(--muted)" stroke-width="1.2" stroke-dasharray="${L(5)} ${L(4)}"/>`;
+        poolS+=`<circle class="ns" cx="${gx(qx)}" cy="${gy(qy)}" r="${L(here.length?9:6)}" fill="none" style="stroke:${here.length?'var(--accent)':'var(--fg)'}" stroke-width="2"/>`;
+        poolLbl.push({x:qx,y:qy,t:`${q.name} · pop ${popFmt(q.pop)}${here.length?' · ★ '+(here[0].name||'event')+' '+fmtRange(here[0].date,here[0].endDate)+(here.length>1?' +'+(here.length-1):''):''}`,star:here.length>0});}}
+    // labels for events
+    const fs=11,lh=14;const emit=(b,lines,star)=>{lblS+=`<g class="mlg"><rect class="mlbg ns" x="${gx(b.x)}" y="${gy(b.y)}" width="${L(b.w)}" height="${L(b.h)}" rx="${L(3)}" style="${star?'stroke:var(--accent)':''}"/>`+
+        lines.map((l,i)=>`<text class="mltx" x="${gx(b.x+6)}" y="${gy(b.y+3+(i+1)*lh-3)}" style="font-size:${L(fs)}px">${l.st?`<tspan style="fill:${col(l.st)}">${STATG[l.st]}</tspan> `:''}${esc(l.t)}</text>`).join('')+'</g>';};
+    const box=(cx,cy,lines,rr,force)=>{const w=Math.max(...lines.map(l=>l.t.length+(l.st?2:0)))*fs*0.56+14,hg=lines.length*lh+6;
+      const c=[[rr+4,-hg/2],[-rr-4-w,-hg/2],[-w/2,-rr-4-hg],[-w/2,rr+4],[rr+2,-rr-2-hg],[rr+2,rr+2],[-rr-2-w,-rr-2-hg],[-rr-2-w,rr+2]];
+      for(const [dx,dy] of c){const b={x:cx+dx,y:cy+dy,w,h:hg};if(!hit(b)){placed.push(b);return b;}}
+      if(force){const [dx,dy]=c[0];const b={x:cx+dx,y:cy+dy,w,h:hg};placed.push(b);return b;}return null;};
+    for(const g of [...gl].sort((a,b)=>(b.hasSel-a.hasSel)||(b.items.length-a.items.length))){if(!vis(g.cx,g.cy))continue;
+      const lines=g.items.slice(0,3).map(it=>({st:it.st,t:`${it.e.name||'Untitled'} · ${fmtRange(it.e.date,it.e.endDate)} · pop ${popFmt(eventPop(it.e,mode))}`}));if(g.items.length>3)lines.push({t:`+${g.items.length-3} more…`});
+      const b=box(g.cx,g.cy,lines,g.ring+9,g.hasSel);if(b)emit(b,lines,false);}
+    for(const q of poolLbl){if(!vis(q.x,q.y))continue;const lines=[{t:(q.star?'★ ':'')+q.t}];const b=box(q.x,q.y,lines,9,false);if(b)emit(b,lines,q.star);}
+    // reference cities (just for orientation)
+    if(S.mapRef){const zf=8-Math.log2(u),thr=zf<6.2?250000:zf<7.5?80000:0;for(const p of PL.list){if(p.lat==null||(p.pop||0)<thr||groups.has(p.key))continue;const [x,y]=scr(p.lon,p.lat);if(!vis(x,y))continue;
+      refS+=`<circle cx="${gx(x)}" cy="${gy(y)}" r="${L(2.4)}" class="mlref"/>`;const t=p.name,b={x:x+5,y:y-6,w:t.length*5.6+4,h:12};
+      if(!hit(b)){placed.push(b);refS+=`<text class="mlref" x="${gx(x+5)}" y="${gy(y+3)}" style="font-size:${L(10)}px">${esc(t)}</text>`;}}}
+    const [ox,oy]=scr(-86.0,50.6);drawTiles(vx,vy,vw,vh,u);
+    vec.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}" role="img" aria-label="Map of Ontario showing events"><path class="ont ns" d="${ONT_D}"/>`+
+      `<text class="mlref onlabel" x="${gx(ox)}" y="${gy(oy)}" text-anchor="middle" style="font-size:${L(30)}px;opacity:.28;letter-spacing:${L(8)}px">ONTARIO</text>`+`<g class="refl">${refS}</g>`+poolS+evS+lblS+'</svg>';}
+  /* --- interaction --- */
+  let drag=null;
+  wrap.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1/1.25:1.25,e.clientX,e.clientY);},{passive:false});
+  wrap.addEventListener('pointerdown',e=>{if(e.target.closest('.mapctl,.mapattr'))return;drag={x:e.clientX,y:e.clientY,cx:S.mapView.cx,cy:S.mapView.cy,t:e.target,moved:false};try{wrap.setPointerCapture(e.pointerId);}catch{}});
+  wrap.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
+    if(drag.moved){const u=S.mapView.w/W0();S.mapView.cx=drag.cx-dx*u;S.mapView.cy=drag.cy-dy*u;drawMap();}});
+  wrap.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(d.moved)return;const g=d.t&&d.t.closest&&d.t.closest('[data-ev]');if(g)select(g.getAttribute('data-ev'));});
+  function select(id){S.mapSel=id;drawMap();drawList();drawDetail();}
+  /* --- side panel --- */
+  const seg=h('span',{class:'seg'},h('button',{'aria-pressed':mode==='city',onclick:()=>{S.popMode='city';P.set('popMode','city');renderMap();}},'Event’s city'),h('button',{'aria-pressed':mode==='pool',onclick:()=>{S.popMode='pool';P.set('popMode','pool');renderMap();}},'Custom pool of cities'));
+  const cnt=st=>all.filter(x=>x.st===st).length;
+  const sw=st=>h('span',{class:'shp '+st,style:`background:${stColor(st)}`});
+  const top=h('div',{class:'box'},h('div',{class:'flabel'},'Population shown on the map'),h('div',{style:'margin:4px 0 6px'},seg),
+    h('div',{class:'hint'},mode==='city'?'Population of the city in each event’s address.':'The event’s city plus other cities you choose for each event (pick an event, then tick cities below).'),
+    h('div',{class:'legend',style:'margin:8px 0 4px'},['future','now','done'].map(s=>h('span',{},sw(s),`${STATL[s]} (${cnt(s)})`))),
+    h('label',{style:'display:flex;gap:5px;align-items:center;margin-bottom:4px'},h('input',{type:'checkbox',checked:S.mapTiles!==false,onchange:e=>{S.mapTiles=e.target.checked;P.set('mapTiles',S.mapTiles);drawMap();}}),'Street map underneath (needs internet)'),
+    h('div',{class:'rp-row'},h('label',{style:'display:flex;gap:5px;align-items:center'},h('input',{type:'checkbox',checked:!!S.mapRef,onchange:e=>{S.mapRef=e.target.checked;P.set('mapRef',S.mapRef);drawMap();}}),'Show major cities'),h('span',{class:'spacer'}),h('button',{onclick:managePlaces},'Places…')),
+    h('div',{class:'hint',style:'margin-top:6px'},`Showing ${all.length} event${all.length===1?'':'s'}${S.from||S.to?` from ${S.from||'…'} to ${S.to||'…'}`:' (all dates)'}. Change the dates at the top.`));
+  const listBox=h('div',{class:'box'}),detail=h('div',{class:'box'});
+  function drawList(){listBox.replaceChildren(h('div',{class:'flabel'},'Events'),all.length?h('div',{class:'mlist'},all.map(it=>{const e=it.e;
+      return h('button',{class:'mitem','aria-pressed':e.id===S.mapSel,onclick:()=>select(e.id)},sw(it.st),h('span',{style:'flex:1;min-width:0'},h('b',{},e.name||'Untitled'),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${e.city||'no city'}`),
+        it.why?h('div',{class:'over'},'⚠ Not on the map'):null),h('span',{class:'hint',style:'white-space:nowrap'},'pop '+popFmt(eventPop(e,mode))));})):h('div',{class:'hint'},'No events in this date range. Widen the dates at the top.'));}
+  function drawDetail(){const it=selIt();if(!it){detail.replaceChildren(h('div',{class:'hint'},'Click an event on the map or in the list.'));return;}
+    const e=it.e,p=it.p;const addr=[e.street,e.city,e.postal].filter(Boolean).join(', ');
+    const parts=[h('div',{class:'md-t'},sw(it.st),h('b',{},e.name||'Untitled event')),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${STATL[it.st]}${orgName(e.organizerId)?' · '+orgName(e.organizerId):''}`),h('div',{},addr||'No address entered'),
+      it.why?h('div',{class:'over',style:'margin-top:4px'},'⚠ '+it.why):null];
+    if(mode==='city'){parts.push(h('div',{class:'pooltot'},p?`Population: ${p.disp} — ${popFmt(p.pop)}`:'Population: not known'));}
+    else{const sel=new Set(poolIds(e));const q=h('input',{type:'search',placeholder:'Search cities to add to the pool…',value:S.mapQ||'',style:'width:100%',oninput:ev=>{S.mapQ=ev.target.value;drawChecks();}});
+      const tot=h('div',{class:'pooltot'}),chk=h('div',{class:'flist',style:'max-height:300px'});
+      const evBy=new Map();for(const x of S.tables.events){if(x.id===e.id||!x.date)continue;const pp=findPlace(x.city);if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
+      const drawTot=()=>{const ids=poolIds(e);const total=eventPop(e,'pool');tot.replaceChildren(`Pool: ${p?p.disp+' ('+popFmt(p.pop)+')':'event city unknown'}${ids.length?` + ${ids.length} other${ids.length===1?'':' cities'}`:''} = `,h('b',{},popFmt(total)));};
+      const drawChecks=()=>{const qq=nk(S.mapQ||'');const rows=PL.list.filter(x=>(!p||x.key!==p.key)&&(!qq||nk(x.disp).includes(qq))).sort((a,b)=>(sel.has(b.key)-sel.has(a.key))||((b.pop||0)-(a.pop||0)));
+        rc(chk,...rows.slice(0,200).map(x=>{const here=evBy.get(x.key)||[];
+          return h('label',{style:'display:block;white-space:normal'},h('span',{style:'display:flex;gap:6px;align-items:center'},h('input',{type:'checkbox',checked:sel.has(x.key),onchange:ev=>{ev.target.checked?sel.add(x.key):sel.delete(x.key);setPool(e,[...sel]);drawTot();drawMap();drawList();}}),
+              h('span',{style:'flex:1'},x.disp),h('span',{class:'fc'},popFmt(x.pop))),
+            ...here.slice(0,3).map(y=>h('div',{class:'evbadge',style:`margin-left:24px;color:${stColor(statusOf(y))}`,title:'An event in this town'},`★ Event here: ${y.name||'Untitled'} · ${fmtRange(y.date,y.endDate)}`)),
+            here.length>3?h('div',{class:'evbadge',style:'margin-left:24px'},`★ +${here.length-3} more events here`):null);}),rows.length>200?h('div',{class:'hint'},'Type to narrow the list…'):null);};
+      parts.push(h('div',{class:'flabel',style:'margin-top:10px'},p?`Event city: ${p.disp} (always counted)`:'The event’s city isn’t in the places list yet'),tot,q,chk,
+        h('div',{class:'fbtns',style:'justify-content:space-between;margin-top:6px'},h('button',{onclick:()=>{sel.clear();setPool(e,[]);drawTot();drawChecks();drawMap();drawList();}},'Clear pool'),h('button',{onclick:fitSel},'Zoom to pool')),
+        h('div',{class:'hint'},'★ marks a town that already has an event in the Planner. Missing a town? Use Places… above.'));drawTot();drawChecks();}
+    rc(detail,...parts);}
+  side.append(top,listBox,detail);v.replaceChildren(wrap,side);drawList();drawDetail();requestAnimationFrame(()=>drawMap());}
+
 /* ---------- shell ---------- */
 function setView(v){S.view=v;P.set('view',v);renderView();}
 function renderView(){renderRangeNote();for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.view===S.view);
   for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='view-'+S.view);
-  ({table:renderTable,calendar:renderCalendar,charts:renderCharts,planning:renderPlanning,forecast:renderForecast,reports:renderReports}[S.view]||renderTable)();}
+  ({table:renderTable,calendar:renderCalendar,map:renderMap,charts:renderCharts,planning:renderPlanning,forecast:renderForecast,reports:renderReports}[S.view]||renderTable)();}
 function renderRangeNote(){const out=S.tables.events.filter(e=>e.date&&evOrgOK(e)&&!evInRange(e));const el=$('#rangeNote');
   if(!out.length||(!S.from&&!S.to)){el.replaceChildren();return;}
   const ds=out.map(e=>e.date).sort(),de=out.map(e=>e.endDate&&e.endDate>e.date?e.endDate:e.date).sort();
   el.replaceChildren(h('div',{class:'rangenote'},`⚠ ${out.length} event${out.length===1?' is':'s are'} hidden because ${out.length===1?'it falls':'they fall'} outside the date range (${ds[0]===de[de.length-1]?ds[0]:ds[0]+' to '+de[de.length-1]}).`,
     h('button',{onclick:()=>{const f=[S.from||ds[0],ds[0]].sort()[0],t=[S.to||de[de.length-1],de[de.length-1]].sort()[1];setRange(f,t);}},'Widen range to include them'),
     h('button',{onclick:()=>setRange('','')},'Show all dates')));}
-function renderAll(){renderOrgBtn();renderView();updateStatus();}
+function renderAll(){renderOrgBtn();refreshCityList();renderView();updateStatus();}
 function setRange(f,t){S.from=f||'';S.to=t||'';$('#from').value=S.from;$('#to').value=S.to;P.set('from',S.from);P.set('to',S.to);renderView();}
 function preset(k){const r=rangeFor(k);if(r)setRange(r[0],r[1]);}
 function rangeFor(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();const D=(a,b,c)=>iso(new Date(a,b,c));const setRange=(a,b)=>[a,b];
@@ -1632,7 +1934,7 @@ async function init(){applyTheme(P.get('theme','light'));$('#from').value=S.from
   $('#theme').onchange=e=>{applyTheme(e.target.value);renderView();};
   $('#from').onchange=e=>setRange(e.target.value,S.to);$('#to').onchange=e=>setRange(S.from,e.target.value);
   $('#preset').onchange=e=>{preset(e.target.value);e.target.value='';};
-  $('#orgBtn').onclick=e=>orgPopup(e.currentTarget);$('#btnOrgs').onclick=manageOrgs;$('#btnTypes').onclick=manageTypes;$('#btnVenues').onclick=manageVenues;
+  $('#orgBtn').onclick=e=>orgPopup(e.currentTarget);$('#btnOrgs').onclick=manageOrgs;$('#btnTypes').onclick=manageTypes;$('#btnVenues').onclick=manageVenues;$('#btnPlaces').onclick=managePlaces;
   $('#btnExport').onclick=e=>exportMenu(e.currentTarget);$('#btnImport').onclick=e=>importMenu(e.currentTarget);
   for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>setView(b.dataset.view);
   if(MODE==='firebase')setupOffline();
@@ -1644,7 +1946,7 @@ async function init(){applyTheme(P.get('theme','light'));$('#from').value=S.from
   addEventListener('beforeunload',e=>{unloading=true;flushSaves();if(modalDirty){e.preventDefault();e.returnValue='';}});
   addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSaves();});
   addEventListener('pagehide',()=>{unloading=true;flushSaves();if(IS_LOCAL)try{navigator.sendBeacon('/api/bye');}catch{}});}
-let rsz;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if(S.view==='charts')renderCharts();},200);});
+let rsz;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if(S.view==='charts')renderCharts();else if(S.view==='map')renderMap();},200);});
 init();
 </script>
 </body>
