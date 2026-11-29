@@ -905,18 +905,17 @@ class Grid{
 
 /* ---------- pop-up form for one event / plan (fields run top to bottom) ---------- */
 function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','date','_overlap','venueId']],['Venue & costs',PF.slice(5,PF.findIndex(f=>f.k==='ticketPrice')).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Other income',['storeSales','vendors','vendorFee']],['Notes',['notes']]];
-  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Address',['_addrpick','street','city','postal','_maplink','_addrnote']],['Attendance',['attending','tickets','capacity']],['Costs & tickets',['venueCost',...USE_KEYS,'ticketPrice','projected']]];}
-function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));fmap._overlap={k:'_overlap',l:'',t:'overlap'};fmap._addrpick={k:'_addrpick',l:'Address to use',t:'addrpick'};fmap._addrnote={k:'_addrnote',l:'',t:'addrnote'};fmap._maplink={k:'_maplink',l:'',t:'maplink'};
+  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Attendance',['attending','tickets','capacity']],['Tickets',['ticketPrice','projected']]];}
+function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));fmap._overlap={k:'_overlap',l:'',t:'overlap'};
   const isNew=!existing;const draft=existing?{...existing}:{id:uid()};
   if(isNew&&table==='events'){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d=S.to;draft.date=d;draft.endDate=d;}
   if(isNew){const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){draft.organizerId=only[0];if(table==='events'){const o=S.orgMap[only[0]];draft.primaryContact=o.primaryContact||'';draft.secondaryContact=o.secondaryContact||'';const a0=orgAddrs(o)[0];if(a0){draft.street=a0.street||'';draft.city=a0.city||'';draft.postal=a0.postal||'';}}}}
   const body=h('div',{class:'rform'});
   const opt=(v,l)=>h('option',{value:v},l);const yn=()=>[opt('',''),opt('Yes','Yes'),opt('No','No')];
   function input(f){const v=draft[f.k]??'';const set=val=>{draft[f.k]=val;modalDirty=true;};
-    const changed=val=>{set(val);let redraw=false;if(table==='events'&&(f.k==='street'||f.k==='city'||f.k==='postal')){refreshAddr();calc();return;}
+    const changed=val=>{set(val);let redraw=false;
       if(f.k==='date'||f.k==='type'){draft.endDate=autoEnd(draft)||draft.endDate||'';redraw=true;}
-      if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val],prev=S.orgMap[v];draft.primaryContact=o?.primaryContact||'';draft.secondaryContact=o?.secondaryContact||'';
-        const wasOrg=!(draft.street||draft.city)||orgAddrs(prev).some(a=>sameAddr(a,draft));if(wasOrg&&!forceNew){const a=orgAddrs(o)[0];draft.street=a?.street||'';draft.city=a?.city||'';draft.postal=a?.postal||'';}redraw=true;}
+      if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val];draft.primaryContact=o?.primaryContact||'';draft.secondaryContact=o?.secondaryContact||'';redraw=true;}
       if(f.k==='venueId'){applyVenue(draft,val,v);redraw=true;}
       if(redraw)draw();else calc();};
     const a={id:'rf-'+f.k,'aria-label':f.l,value:v,oninput:e=>{set(e.target.value);calc();},onchange:e=>changed(e.target.value.trim?e.target.value.trim():e.target.value)};
@@ -930,32 +929,16 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
         return h('select',a,opt('',''),mine.length?h('optgroup',{label:o.name||'This organizer'},mine.map(c=>opt(c,c))):null,others.length?h('optgroup',{label:'Other contacts'},others.map(c=>opt(c,c))):null,v&&![...mine,...others].includes(v)?opt(v,v):null);}
       case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
       case 'overlap':return overlapEl;
-      case 'addrnote':return addrNoteEl;
-      case 'maplink':return h('div',{class:'addrrow'},table==='events'?findBtn('🔎 Find address',()=>addrLine(draft),p=>{draft.street=p.street;draft.city=p.city;draft.postal=p.postal;modalDirty=true;draw();}):null,
-        h('span',{},mapBtn(()=>[draft.street,draft.city,draft.postal,'Ontario'].filter(Boolean).join(', '),()=>!(draft.street||draft.city||draft.postal))));
-      case 'addrpick':{const o=S.orgMap[draft.organizerId],l=oAddrs(),idx=addrIdx();const cur=forceNew?'new':idx>=0?'o:'+idx:((draft.city||draft.street)?'new':'');
-        const sel=h('select',{id:'rf-_addrpick','aria-label':'Address to use',value:cur,onchange:e=>{const val=e.target.value;modalDirty=true;
-            if(val.startsWith('o:')){const a=l[+val.slice(2)];forceNew=false;draft.street=a.street||'';draft.city=a.city||'';draft.postal=a.postal||'';draw();}
-            else if(val==='new'){forceNew=true;draft.street='';draft.city='';draft.postal='';draw();setTimeout(()=>{const x=document.getElementById('rf-street');x&&x.focus();},0);}
-            else{forceNew=false;draft.street='';draft.city='';draft.postal='';draw();}}},
-          opt('','— none —'),l.length?h('optgroup',{label:`${o?.name||'Organizer'} addresses`},l.map((a,i)=>opt('o:'+i,addrLine(a)))):null,opt('new','Different address…'));addrSel=sel;return sel;}
       default:return h('input',{...a,type:'text'});}}
-  const overlapEl=h('div',{class:'overlapbox'}),addrNoteEl=h('div',{class:'hint'});let forceNew=false,addrSel=null;
-  const oAddrs=()=>orgAddrs(S.orgMap[draft.organizerId]);const addrIdx=()=>oAddrs().findIndex(a=>sameAddr(a,draft));
+  const overlapEl=h('div',{class:'overlapbox'});
   function refreshOverlap(){const hits=draft.date?overlapsOf(draft):[];overlapEl.className='overlapbox'+(hits.length?' warn':'');
     if(!draft.date){overlapEl.replaceChildren();return;}
     if(!hits.length){overlapEl.replaceChildren(h('span',{class:'hint'},'✓ Nothing else in the Planner on these dates.'));return;}
     rc(overlapEl,h('b',{},`⚠ ${hits.length} other ${hits.length===1?'event is':'events are'} on at the same time:`),
-      h('ul',{},hits.slice(0,8).map(x=>h('li',{},`${x.name||'Untitled'}${orgName(x.organizerId)?' — '+orgName(x.organizerId):''} · ${fmtRange(x.date,x.end)}${x.city?' · '+x.city:''}${x._kind==='plan'?' (planned, not locked in)':''}`))),hits.length>8?h('div',{class:'hint'},`+${hits.length-8} more`):null);}
-  function refreshAddr(){if(table!=='events')return;const o=S.orgMap[draft.organizerId];const idx=addrIdx();
-    if(addrSel&&addrSel.isConnected&&!forceNew)addrSel.value=idx>=0?'o:'+idx:((draft.city||draft.street)?'new':'');
-    let t;if(!(draft.city||draft.street))t=o?(oAddrs().length?'Pick one of this organizer’s addresses, or choose “Different address…”.':`${o.name||'This organizer'} has no saved address yet. The one you enter here will be saved to it.`):'Choose an organizer first to use its saved addresses.';
-    else if(idx>=0)t=`Using a saved address for ${o?.name||'the organizer'}.`;
-    else t=o?`A different address. It will also be saved to ${o.name||'the organizer'} so you can pick it next time.`:'Choose an organizer to save this address to it for next time.';
-    if(draft.city&&!findPlace(draft.city))t+=` “${draft.city}” isn’t in the Places list yet, so this event won’t show on the Map until you add it (Places…).`;addrNoteEl.textContent=t;}
+      h('ul',{},hits.slice(0,8).map(x=>h('li',{},`${x.name||'Untitled'}${orgName(x.organizerId)?' — '+orgName(x.organizerId):''} · ${fmtRange(x.date,x.end)}${venueLoc(x).place?' · '+venueLoc(x).place.disp:''}${x._kind==='plan'?' (planned, not locked in)':''}`))),hits.length>8?h('div',{class:'hint'},`+${hits.length-8} more`):null);}
   const calcEl=h('div',{class:'calcline'});
 
-  function calc(){refreshOverlap();refreshAddr();const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`+(c.security?` (includes security: ${c.secDays} day${c.secDays===1?'':'s'} × ${money(c.secRate)})`:'')+(otherIncome(draft)?` · Other income: <b>${money(otherIncome(draft))}</b>`:'')];
+  function calc(){refreshOverlap();const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`+(c.security?` (includes security: ${c.secDays} day${c.secDays===1?'':'s'} × ${money(c.secRate)})`:'')+(otherIncome(draft)?` · Other income: <b>${money(otherIncome(draft))}</b>`:'')];
     if(c.total>0&&price>0)parts.push('Attendees needed: '+TARGETS.map(T=>`${T.l} <b>${peopleNeeded(draft,T.p)}</b>`).join(' · '));
     else if(c.total>0)parts.push('Add a ticket price to see attendees needed.');
     if(c.total>0&&proj>0)parts.push(`Ticket price needed for ${proj} attendees: break-even <b>${money(ticketsNeed(draft,c.total,0)/proj)}</b> · 50% profit <b>${money(ticketsNeed(draft,c.total,.5)/proj)}</b>`);
@@ -967,7 +950,7 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
   draw();
   const save=async()=>{const r={...draft};for(const k in r)if(typeof r[k]==='string')r[k]=r[k].trim();
     if(!r.name&&!confirm('This has no name yet. Save it anyway?'))return;
-    await saveRecs(table,[r]);if(table==='events'&&r.city)learnAddress(r);modalDirty=false;closeModal();if(onSaved)onSaved(r);};
+    await saveRecs(table,[r]);modalDirty=false;closeModal();if(onSaved)onSaved(r);};
   openModal(isNew?(table==='plans'?'New planning event':'New event'):(table==='plans'?'Edit plan':'Edit event')+(existing.name?` — ${existing.name}`:''),body,
     [h('span',{class:'hint'},'Need a new organizer, type or venue? Add it with the toolbar buttons first.'),h('span',{class:'spacer'}),h('button',{onclick:()=>{if(!modalDirty||confirm('Discard these changes?'))closeModal();}},'Cancel'),h('button',{class:'primary',onclick:save},isNew?(table==='plans'?'Add plan':'Add event'):'Save changes')]);
   setTimeout(()=>{const el=document.getElementById(isNew&&table==='events'?'rf-date':'rf-name');el&&el.focus();},0);}
@@ -1004,7 +987,7 @@ function cellEditor(table,getGrid,rec,f){const id=rec.id,v=rec[f.k]??'';
     case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
     default:return h('input',{...a,type:'text'});}}
 const fieldText=f=>f.t==='org'?r=>orgName(r[f.k]):f.t==='venue'?r=>venueName(r[f.k]):undefined;
-// One "Address" cell. It is stored as street / city / postal code (those columns can be shown with Columns ▾).
+// Splits one typed address into street / city / postal code.
 const POSTAL_RE=/\b[A-Z]\d[A-Z][ -]?\d[A-Z]\d\b/i;
 function splitAddress(text){let s=String(text||'').trim(),postal='';const m=s.match(POSTAL_RE);
   if(m){postal=m[0].toUpperCase().replace(/^(.{3})[ -]?/,'$1 ');s=s.replace(m[0],'');}
@@ -1016,11 +999,6 @@ function splitAddress(text){let s=String(text||'').trim(),postal='';const m=s.ma
   else if(parts.length>1)city=parts.pop();
   else if(parts.length===1&&(findPlace(parts[0])||!/\d/.test(parts[0])))city=parts.pop();
   return {street:parts.join(', '),city,postal};}
-function addressEditor(rec){const id=rec.id,key='events|'+id+'|_address';
-  const commit=val=>{const cur=curEvent(id);if(!cur||addrLine(cur)===val)return;saveRecs('events',[{...cur,...splitAddress(val)}]);
-    debounceSave('learn|'+id,()=>{const c=curEvent(id);c&&learnAddress(c);},3500);setTimeout(()=>evGrid?.refreshRow(id),0);};
-  return h('input',{type:'text','aria-label':'Address',value:addrLine(rec),placeholder:'Street, City, Postal code',onchange:e=>{cancelSave(key);commit(e.target.value.trim());}});}
-
 /* ---------- copy & paste with Excel ---------- */
 const NUM_RE=/^-?\$?\s*(\d[\d,]*(\.\d+)?|\.\d+)$/;
 function pasteDate(v){let m;const ok=(y,mo,d)=>{const x=new Date(y,mo-1,d);return x.getFullYear()===+y&&x.getMonth()===mo-1&&x.getDate()===+d?iso(x):null;};
@@ -1036,14 +1014,13 @@ async function copyGrid(grid){const cols=grid.vis(),rows=grid.rows();
 const pasteFields=table=>table==='plans'?PF:EF;
 // matrix: pasted cells. keys: the field each pasted column goes into (null = ignore). ids: the record each pasted row overwrites (null = new row).
 async function pasteRecords(table,matrix,keys,ids,grid){if(roBlock())return false;flushSaves();
-  const fmap=Object.fromEntries(pasteFields(table).map(f=>[f.k,f]));if(table==='events')fmap._address={k:'_address',l:'Address',t:'text'};
+  const fmap=Object.fromEntries(pasteFields(table).map(f=>[f.k,f]));
   if(!keys.some(k=>k&&fmap[k])){alert('None of the pasted columns can be edited. Start the paste in an editable column.');return false;}
   const out=[],newOrgs=[],newVenues=[],bad=[];let added=0;
   const byName=l=>new Map(l.map(o=>[(o.name||'').trim().toLowerCase(),o]));const orgs=byName(S.tables.organizers),vens=byName(S.tables.venues);
   matrix.forEach((cells,ri)=>{const old=ids[ri]?curRec(table,ids[ri]):null;if(!old&&!cells.some(c=>String(c).trim()))return;
     const r=old?{...old}:{id:uid()};const set={};
     keys.forEach((k,i)=>{const f=k&&fmap[k];if(!f||i>=cells.length)return;const v=String(cells[i]).trim();const skip=why=>bad.push(`Row ${ri+1}, ${f.l}: “${v.slice(0,30)}” ${why}`);
-      if(k==='_address'){if(!old||addrLine(old)!==v)Object.assign(set,splitAddress(v));return;}
       if(!v){set[k]='';return;}
       if(f.t==='date'){const d=pasteDate(v);d?set[k]=d:skip('isn’t a date');}
       else if(f.t==='num'||f.t==='money'){NUM_RE.test(v)?set[k]=String(num(v)):skip('isn’t a number');}
@@ -1077,9 +1054,9 @@ function gridPaste(table){return (grid,e)=>{const text=(e.clipboardData&&e.clipb
   if(col0<0||row0<0)return;const m=parseCSV(text,'\t');const width=Math.max(...m.map(r=>r.length));
   const keys=Array.from({length:width},(_,i)=>cols[col0+i]?cols[col0+i].k:null);
   pasteRecords(table,m,keys,m.map((_,i)=>rowIds[row0+i]||null),grid);};}
-function pasteDialog(table,grid){const fields=pasteFields(table).concat(table==='events'?[{k:'_address',l:'Address'}]:[]);
+function pasteDialog(table,grid){const fields=table==='events'?entryFields():pasteFields(table);
   const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',capacity:'capacity',type:'type',eventtype:'type',address:table==='events'?'_address':null,eventname:'name',organiser:'organizerId'};
+  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',capacity:'capacity',type:'type',eventtype:'type',eventname:'name',organiser:'organizerId'};
   const ta=h('textarea',{rows:12,style:'width:100%;white-space:pre;font-family:monospace','aria-label':'Cells copied from Excel',placeholder:'Paste cells copied from Excel here (Ctrl+V)'});
   const order=grid.vis().filter(c=>fields.some(f=>f.k===c.k));
   const go=async()=>{const m=parseCSV(ta.value.replace(/(\r?\n)+$/,''),'\t').filter(r=>r.some(c=>c.trim()));if(!m.length){alert('Paste some cells first.');return;}
@@ -1093,10 +1070,10 @@ function pasteDialog(table,grid){const fields=pasteFields(table).concat(table===
 const pasteButtons=(table,getGrid)=>[h('button',{class:'rohide',title:'Add many rows at once from cells copied in Excel',onclick:()=>pasteDialog(table,getGrid())},'Paste from Excel…'),
   h('button',{class:'rofix',title:'Copy the rows shown (with headings) so you can paste them into Excel',onclick:()=>copyGrid(getGrid())},'Copy table')];
 
-// Venue Capacity through A/V Cost come from the Venue (and can be adjusted in Forecasting). They stay in saved data and CSV export.
-const entryFields=()=>{const a=EF.findIndex(f=>f.k==='venueCapacity'),b=EF.findIndex(f=>f.k==='avCost');return EF.filter((f,i)=>(i<a||i>b)&&!['storeSales','vendors','vendorFee'].includes(f.k));};
+// The address and venue costs come from the Venue (costs can be adjusted in Forecasting). These stay in saved data and CSV export.
+const NOT_IN_ENTRY=['street','city','postal','venueCost',...USE_KEYS,'storeSales','vendors','vendorFee'];
+const entryFields=()=>{const a=EF.findIndex(f=>f.k==='venueCapacity'),b=EF.findIndex(f=>f.k==='avCost');return EF.filter((f,i)=>(i<a||i>b)&&!NOT_IN_ENTRY.includes(f.k));};
 function evCols(){const cols=entryFields().map(f=>({...f,render:r=>evEditor(r,f),text:fieldText(f)}));
-  cols.splice(cols.findIndex(c=>c.k==='street'),0,{k:'_address',l:'Address',t:'text',w:280,text:r=>addrLine(r),render:addressEditor});
   const pc=v=>v==null?'':Math.round(v)+'%';
   cols.push({k:'_capuse',l:'Capacity Used %',t:'calc',w:100,nv:r=>METRICS.capUse.ev(r)??-1,text:r=>pc(METRICS.capUse.ev(r))});
   cols.push({k:'_sold',l:'Tickets Sold %',t:'calc',w:100,nv:r=>METRICS.fill.ev(r)??-1,text:r=>pc(METRICS.fill.ev(r))});
@@ -1111,8 +1088,7 @@ function addEvent(){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d
   const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){const o=S.orgMap[only[0]];e.organizerId=o.id;e.primaryContact=o.primaryContact||'';e.secondaryContact=o.secondaryContact||'';const a0=orgAddrs(o)[0];if(a0){e.street=a0.street||'';e.city=a0.city||'';e.postal=a0.postal||'';}}
   saveRecs('events',[e]);evGrid.pinned.add(e.id);evGrid.renderBody();evGrid.focusRow(e.id);}
 function renderTable(){const v=$('#view-table');
-  if(!evGrid){if(!P.get('evAddrCol',false)){P.set('evHidden',[...new Set([...P.get('evHidden',[]),'street','city','postal'])]);P.set('evAddrCol',true);}
-    if(!P.get('evVenueCol',false)){P.set('evHidden',P.get('evHidden',[]).filter(k=>k!=='venueId'));P.set('evVenueCol',true);}
+  if(!evGrid){if(!P.get('evVenueCol',false)){P.set('evHidden',P.get('evHidden',[]).filter(k=>k!=='venueId'));P.set('evVenueCol',true);}
     evGrid=new Grid({paste:gridPaste('events'),barExtra:pasteButtons('events',()=>evGrid),cols:evCols(),rows:()=>viewEvents(true),all:()=>S.tables.events,get:curEvent,hidden:P.get('evHidden',[]),onCols:hd=>P.set('evHidden',hd),
     sort:{k:'date',dir:1},actW:92,empty:'No events in this date range / organizer selection. Use “+ New event…” to create one.',
     barFirst:[h('button',{class:'primary',onclick:()=>openRecordForm('events',null,afterFormSave(evGrid)),title:'Fill in a new event in a pop-up form'},'+ New event…'),h('button',{onclick:addEvent,title:'Add a blank row to the table'},'+ Add row')],
@@ -1145,7 +1121,7 @@ function listManager({title,table,fields,hint,addLabel,afterSave,findPlaces}){
   openModal(title,g.el,[h('span',{class:'hint'},hint),h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:save},'Save')],true);
   setTimeout(()=>{if(!work.length&&canEdit()){$('.modal .gridbar button.primary').click();}},0);}
 function manageOrgs(){listManager({title:'Organizers',table:'organizers',fields:OF,addLabel:'+ Add organizer',
-  hint:'Organizers, their contacts and addresses fill the dropdowns. Picking an organizer in the events table fills in its contacts and address. Addresses used on events are added here automatically.'});}
+  hint:'Organizers, their contacts and addresses fill the dropdowns. Picking an organizer in the events table fills in its contacts.'});}
 function manageVenues(){listManager({title:'Venues',table:'venues',fields:VF,addLabel:'+ Add venue',
   hint:'Venues fill the Venue dropdowns. Picking a venue on an event or plan copies these details into it (you can still adjust them there).',
   afterSave:async(changed,orig)=>{const ids=new Set(changed.filter(v=>orig.has(v.id)&&VENUE_KEYS.some(k=>(orig.get(v.id)[k]||'')!==(v[k]||''))).map(v=>v.id));if(!ids.size)return;
@@ -1944,6 +1920,30 @@ function managePlaces(){listManager({findPlaces:true,title:'Places — cities, t
   hint:'The Map uses these. Built-in places are already known; add other towns with “Find a city or town”, and check the population it fills in. A place with the same name as a built-in one replaces it, so you can correct a population.',
   afterSave:async()=>{S._pl=null;}});}
 
+/* ---------- Where an event is: the address of its Venue ---------- */
+// Full province / state names are turned into codes, so “Gatineau, Quebec” isn’t mistaken for Quebec City.
+const REGIONS={quebec:'QC','québec':'QC',manitoba:'MB',alberta:'AB','british columbia':'BC',saskatchewan:'SK','nova scotia':'NS','new york':'NY',michigan:'MI',ohio:'OH',pennsylvania:'PA',illinois:'IL',massachusetts:'MA',minnesota:'MN'};
+function addressCity(address){
+  const parts=String(address||'').replace(new RegExp(POSTAL_RE.source,'ig'),'').replace(/\b\d{5}(-\d{4})?\s*$/,'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+  while(parts.length>1&&/^(canada|usa|u\.s\.a\.|united states)$/i.test(parts[parts.length-1]))parts.pop();
+  for(let i=parts.length-1;i>0;i--){const code=REGIONS[parts[i].toLowerCase()];if(code&&!/\d/.test(parts[i-1]))parts[i]=code;}
+  const typed=splitAddress(parts.join(', ')).city;let place=findPlace(typed);
+  // Otherwise look for a known town in each part, from the end (also when the commas are missing).
+  for(let i=parts.length-1;!place&&i>=0;i--){const seg=parts[i];if(/^[A-Z]{2}$/.test(seg))continue;
+    if(i>0&&/^[A-Z]{2}$/i.test(seg))continue;
+    if(i+1<parts.length&&/^[A-Z]{2}$/i.test(parts[i+1]))place=findPlace(seg+', '+parts[i+1]);
+    if(!place){const w=seg.replace(/[\s]+(canada|ontario|ont\.?|on)$/i,'').split(/\s+/);for(let n=Math.min(4,w.length);!place&&n>0;n--)place=findPlace(w.slice(-n).join(' '));}}
+  return {city:typed,place};}
+function venueLoc(r){const v=r&&r.venueId?S.venueMap[r.venueId]:null;const out={venue:v,address:(v&&v.address||'').trim(),place:null,short:'',why:''};
+  const no=(short,why)=>Object.assign(out,{short,why});
+  if(!r||!r.venueId)return no('No Venue attached','No Venue attached. Pick one in the Venue column of Event Entry.');
+  if(!v)return no('Venue was removed','The Venue attached to this event has been removed. Pick another in Event Entry.');
+  if(!out.address)return no('Venue has no address',`The Venue “${v.name||'(unnamed)'}” has no address. Add it under Venues….`);
+  const a=addressCity(out.address);out.place=a.place;
+  if(!a.place)return no('City not recognised',`No city the Map knows was found in “${out.address}”. Write the Venue address as Street, City, Postal code, or add the town under Places….`);
+  if(a.place.lat==null)return no('Town has no map position',`“${a.place.disp}” has no latitude/longitude yet. Add them under Places….`);
+  return out;}
+
 /* ---------- Map of Ontario ---------- */
 // Web Mercator, 65536 units across the world (the same units as zoom-8 map pixels), so street-map tiles line up with the markers.
 const proj=(lon,lat)=>[(lon+180)/360*65536,(1-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/Math.PI)/2*65536];
@@ -1963,15 +1963,11 @@ function statusOf(e){const t=today(),s=e.date,en=e.endDate&&e.endDate>=s?e.endDa
 function poolIds(e){const c=curEvent(e.id)||e;if(!canEdit()&&S.poolLocal&&S.poolLocal[e.id])return S.poolLocal[e.id];let a=[];try{a=JSON.parse(c.poolCities||'[]');}catch{}
   const P_=placesIndex();return [...new Set((Array.isArray(a)?a:[]).map(k=>P_.byKey[k]&&P_.byKey[k].key).filter(Boolean))];}
 function setPool(e,ids){if(canEdit())saveRecs('events',[{...(curEvent(e.id)||e),poolCities:JSON.stringify(ids)}]);else{(S.poolLocal=S.poolLocal||{})[e.id]=ids;}}
-function eventPop(e,mode){const p=findPlace(e.city);if(mode!=='pool')return p&&p.pop!=null?p.pop:null;
+function eventPop(e,mode){const p=venueLoc(e).place;if(mode!=='pool')return p&&p.pop!=null?p.pop:null;
   const seen=new Set(p?[p.key]:[]);let t=p&&p.pop?p.pop:0;for(const k of poolIds(e)){const q=placesIndex().byKey[k];if(q&&!seen.has(q.key)){seen.add(q.key);t+=q.pop||0;}}return seen.size?t:null;}
 const popFmt=n=>n==null?'n/a':Math.round(n).toLocaleString();
 function mapEvents(){const on=[],off=[];
-  for(const e of viewEvents(false)){const p=findPlace(e.city);
-    if(!(e.city||'').trim())off.push({e,st:statusOf(e),p:null,why:'No city entered. Add an address on the event.'});
-    else if(!p)off.push({e,st:statusOf(e),p:null,why:`“${e.city}” isn’t in the places list. Add it with Places… (it needs a latitude and longitude).`});
-    else if(p.lat==null)off.push({e,st:statusOf(e),p,why:`“${p.disp}” has no latitude/longitude yet. Add them under Places….`});
-    else on.push({e,p,st:statusOf(e)});}
+  for(const e of viewEvents(false)){const loc=venueLoc(e);const it={e,st:statusOf(e),p:loc.place,why:loc.why,short:loc.short};(loc.why?off:on).push(it);}
   const by=(a,b)=>(a.e.date||'').localeCompare(b.e.date||'')||(a.e.name||'').localeCompare(b.e.name||'');return {on:on.sort(by),off:off.sort(by)};}
 const fitView=(b,W,H)=>({cx:(b.x0+b.x1)/2,cy:(b.y0+b.y1)/2,w:Math.max((b.x1-b.x0)*1.06,(b.y1-b.y0)*1.06*W/H,250)});
 function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool':'city';const PL=placesIndex();const {on,off}=mapEvents();const all=[...on,...off].sort((a,b)=>(a.e.date||'').localeCompare(b.e.date||''));
@@ -2019,7 +2015,7 @@ function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool'
     // pool (custom mode): lines and rings to the other cities of the selected event
     const poolLbl=[];
     if(mode==='pool'&&sel&&sel.p&&sel.p.lat!=null){const [ex,ey]=scr(sel.p.lon,sel.p.lat);const evBy=new Map();
-      for(const x of S.tables.events){if(x.id===sel.e.id||!x.date)continue;const pp=findPlace(x.city);if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
+      for(const x of S.tables.events){if(x.id===sel.e.id||!x.date)continue;const pp=venueLoc(x).place;if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
       for(const k of poolIds(sel.e)){const q=PL.byKey[k];if(!q||q.lat==null||q.key===sel.p.key)continue;const [qx,qy]=scr(q.lon,q.lat);const here=evBy.get(q.key)||[];
         poolS+=`<line class="ns" x1="${gx(ex)}" y1="${gy(ey)}" x2="${gx(qx)}" y2="${gy(qy)}" style="stroke:var(--muted)" stroke-width="1.2" stroke-dasharray="${L(5)} ${L(4)}"/>`;
         poolS+=`<circle class="ns" cx="${gx(qx)}" cy="${gy(qy)}" r="${L(here.length?9:6)}" fill="none" style="stroke:${here.length?'var(--accent)':'var(--fg)'}" stroke-width="2"/>`;
@@ -2055,23 +2051,24 @@ function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool'
   const cnt=st=>all.filter(x=>x.st===st).length;
   const sw=st=>h('span',{class:'shp '+st,style:`background:${stColor(st)}`});
   const top=h('div',{class:'box'},h('div',{class:'flabel'},'Population shown on the map'),h('div',{style:'margin:4px 0 6px'},seg),
-    h('div',{class:'hint'},mode==='city'?'Population of the city in each event’s address.':'The event’s city plus other cities you choose for each event (pick an event, then tick cities below).'),
+    h('div',{class:'hint'},mode==='city'?'Population of the city in the address of each event’s Venue.':'The event’s city plus other cities you choose for each event (pick an event, then tick cities below).'),
     h('div',{class:'legend',style:'margin:8px 0 4px'},['future','now','done'].map(s=>h('span',{},sw(s),`${STATL[s]} (${cnt(s)})`))),
     h('label',{style:'display:flex;gap:5px;align-items:center;margin-bottom:4px'},h('input',{type:'checkbox',checked:S.mapTiles!==false,onchange:e=>{S.mapTiles=e.target.checked;P.set('mapTiles',S.mapTiles);drawMap();}}),'Street map underneath (needs internet)'),
     h('div',{class:'rp-row'},h('label',{style:'display:flex;gap:5px;align-items:center'},h('input',{type:'checkbox',checked:!!S.mapRef,onchange:e=>{S.mapRef=e.target.checked;P.set('mapRef',S.mapRef);drawMap();}}),'Show major cities'),h('span',{class:'spacer'}),h('button',{onclick:managePlaces},'Places…')),
     h('div',{class:'hint',style:'margin-top:6px'},`Showing ${all.length} event${all.length===1?'':'s'}${S.from||S.to?` from ${S.from||'…'} to ${S.to||'…'}`:' (all dates)'}. Change the dates at the top.`));
   const listBox=h('div',{class:'box'}),detail=h('div',{class:'box'});
   function drawList(){listBox.replaceChildren(h('div',{class:'flabel'},'Events'),all.length?h('div',{class:'mlist'},all.map(it=>{const e=it.e;
-      return h('button',{class:'mitem','aria-pressed':e.id===S.mapSel,onclick:()=>select(e.id)},sw(it.st),h('span',{style:'flex:1;min-width:0'},h('b',{},e.name||'Untitled'),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${e.city||'no city'}`),
-        it.why?h('div',{class:'over'},'⚠ Not on the map'):null),h('span',{class:'hint',style:'white-space:nowrap'},'pop '+popFmt(eventPop(e,mode))));})):h('div',{class:'hint'},'No events in this date range. Widen the dates at the top.'));}
+      return h('button',{class:'mitem','aria-pressed':e.id===S.mapSel,onclick:()=>select(e.id)},sw(it.st),h('span',{style:'flex:1;min-width:0'},h('b',{},e.name||'Untitled'),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${venueName(e.venueId)||'No Venue'}`),
+        it.why?h('div',{class:'over'},'⚠ Not on the map: '+it.short):null),h('span',{class:'hint',style:'white-space:nowrap'},'pop '+popFmt(eventPop(e,mode))));})):h('div',{class:'hint'},'No events in this date range. Widen the dates at the top.'));}
   function drawDetail(){const it=selIt();if(!it){detail.replaceChildren(h('div',{class:'hint'},'Click an event on the map or in the list.'));return;}
-    const e=it.e,p=it.p;const addr=[e.street,e.city,e.postal].filter(Boolean).join(', ');
-    const parts=[h('div',{class:'md-t'},sw(it.st),h('b',{},e.name||'Untitled event')),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${STATL[it.st]}${orgName(e.organizerId)?' · '+orgName(e.organizerId):''}`),h('div',{},addr||'No address entered'),
+    const e=it.e,p=it.p;const loc=venueLoc(e);
+    const parts=[h('div',{class:'md-t'},sw(it.st),h('b',{},e.name||'Untitled event')),h('div',{class:'hint'},`${fmtRange(e.date,e.endDate)} · ${STATL[it.st]}${orgName(e.organizerId)?' · '+orgName(e.organizerId):''}`),h('div',{},loc.venue?`${loc.venue.name||'(unnamed venue)'}${loc.address?' — '+loc.address:''}`:''),
+      loc.address?h('div',{},mapBtn(()=>loc.address)):null,
       it.why?h('div',{class:'over',style:'margin-top:4px'},'⚠ '+it.why):null];
     if(mode==='city'){parts.push(h('div',{class:'pooltot'},p?`Population: ${p.disp} — ${popFmt(p.pop)}`:'Population: not known'));}
     else{const sel=new Set(poolIds(e));const q=h('input',{type:'search',placeholder:'Search cities to add to the pool…',value:S.mapQ||'',style:'width:100%',oninput:ev=>{S.mapQ=ev.target.value;drawChecks();}});
       const tot=h('div',{class:'pooltot'}),chk=h('div',{class:'flist',style:'max-height:300px'});
-      const evBy=new Map();for(const x of S.tables.events){if(x.id===e.id||!x.date)continue;const pp=findPlace(x.city);if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
+      const evBy=new Map();for(const x of S.tables.events){if(x.id===e.id||!x.date)continue;const pp=venueLoc(x).place;if(pp)(evBy.get(pp.key)||evBy.set(pp.key,[]).get(pp.key)).push(x);}
       const drawTot=()=>{const ids=poolIds(e);const total=eventPop(e,'pool');tot.replaceChildren(`Pool: ${p?p.disp+' ('+popFmt(p.pop)+')':'event city unknown'}${ids.length?` + ${ids.length} other${ids.length===1?'':' cities'}`:''} = `,h('b',{},popFmt(total)));};
       const drawChecks=()=>{const qq=nk(S.mapQ||'');const rows=PL.list.filter(x=>(!p||x.key!==p.key)&&(!qq||nk(x.disp).includes(qq))).sort((a,b)=>(sel.has(b.key)-sel.has(a.key))||((b.pop||0)-(a.pop||0)));
         rc(chk,...rows.slice(0,200).map(x=>{const here=evBy.get(x.key)||[];
@@ -2079,7 +2076,7 @@ function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool'
               h('span',{style:'flex:1'},x.disp),h('span',{class:'fc'},popFmt(x.pop))),
             ...here.slice(0,3).map(y=>h('div',{class:'evbadge',style:`margin-left:24px;color:${stColor(statusOf(y))}`,title:'An event in this town'},`★ Event here: ${y.name||'Untitled'} · ${fmtRange(y.date,y.endDate)}`)),
             here.length>3?h('div',{class:'evbadge',style:'margin-left:24px'},`★ +${here.length-3} more events here`):null);}),rows.length>200?h('div',{class:'hint'},'Type to narrow the list…'):null);};
-      parts.push(h('div',{class:'flabel',style:'margin-top:10px'},p?`Event city: ${p.disp} (always counted)`:'The event’s city isn’t in the places list yet'),tot,q,chk,
+      parts.push(h('div',{class:'flabel',style:'margin-top:10px'},p?`Event city: ${p.disp} (always counted)`:'This event has no mapped city yet'),tot,q,chk,
         h('div',{class:'fbtns',style:'justify-content:space-between;margin-top:6px'},h('button',{onclick:()=>{sel.clear();setPool(e,[]);drawTot();drawChecks();drawMap();drawList();}},'Clear pool'),h('button',{onclick:fitSel},'Zoom to pool')),
         h('div',{class:'hint'},'★ marks a town that already has an event in the Planner. Missing a town? Use Places… above.'));drawTot();drawChecks();}
     rc(detail,...parts);}
@@ -2091,7 +2088,7 @@ const SECTIONS=[
  {k:'home',l:'Home',tip:'Home: an overview of every section of the planner.',desc:'This page. A quick guide to what each section does.'},
  {k:'table',l:'Event Entry',tip:'Event Entry: where you add and edit events, in an Excel-style grid you can filter and sort.',desc:'Where events are entered. Every event in a spreadsheet-style grid. Add events, edit cells, filter and sort any column like Excel, and see total cost and same-time warnings.'},
  {k:'calendar',l:'Calendar',tip:'Calendar: events laid out on a month calendar, coloured by organizer.',desc:'Events shown on real month calendars for the selected date range. Opens on the current month with today highlighted; the Today button jumps back.'},
- {k:'map',l:'Map',tip:'Map: events placed on a map of Ontario, coloured by past / current / future.',desc:'Events on a map of Ontario using the address on each event. Three colours show finished, happening-now and upcoming events, with dates and the population each event can draw from (its own city or a pool of cities you choose).'},
+ {k:'map',l:'Map',tip:'Map: events placed on a map of Ontario, coloured by past / current / future.',desc:'Events on a map of Ontario using the address of each event’s Venue. Three colours show finished, happening-now and upcoming events, with dates and the population each event can draw from (its own city or a pool of cities you choose).'},
  {k:'charts',l:'Charts',tip:'Charts: attendance and profit charts you can filter and save as Views.',desc:'Line, bar and pie charts of attendance, revenue, cost and profit. Filter by organizer, event type and venue, build custom charts, export, and save your filters as a public or private View.'},
  {k:'planning',l:'Planning',tip:'Planning: try out possible events and compare venues before committing.',desc:'A what-if table for events you are only considering. Pick a venue to fill in its costs, compare profitability with charts, and lock a plan in to turn it into a real event.'},
  {k:'forecast',l:'Forecasting',tip:'Forecasting: how many attendees you need to break even or hit 10/25/50% profit.',desc:'For confirmed future events. Shows how many people are needed to break even or reach 10%, 25% and 50% profit, or what ticket price is needed for your projected attendance.'},
@@ -2105,10 +2102,10 @@ function renderHome(){const v=$('#view-home');
 const HELP=[
  ['start','Getting started',['Use the tabs across the top to move between sections. The date range, organizer picker and buttons below the tabs apply to every section: what you see is limited to the date range and organizers chosen there.','Every table works like Excel: click a column’s ▾ to filter or sort, click a cell to edit it, and use the search box to find rows.','If a bar appears saying events are hidden, they fall outside the date range. Use “Widen range to include them” or “Show all dates”.']],
  ['access','Signing in and access levels',['Sign in with Google or with an email and password. New accounts wait for an Admin to approve them.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people and set their access in Settings › Security.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you.']],
- ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills those in.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
- ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Address: type it as Street, City, Postal code. In the form you can use an organizer’s saved address or a different one; a different address is saved to the organizer for next time. “Find address” searches OpenStreetMap and fills it in; “Google Maps” opens it in a new tab. The separate Street Address, City and Postal Code columns can be shown with Columns ▾.','Venue: pick from the list you keep under Venues…. Its capacity and costs are copied into the event, and Max Event Size is filled in from the venue capacity if it is blank. The venue’s detailed costs are not shown here; to adjust them for one event, use Forecasting (tick “Include past events” for finished ones).']],
+ ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills in the contacts.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
+ ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Venue: pick from the list you keep under Venues…. Its capacity and costs are copied into the event, and Max Event Size is filled in from the venue capacity if it is blank. The venue’s address and costs are kept under Venues…. To adjust costs for one event, or to add modular space, Internet or A/V to it, use Forecasting (tick “Include past events” for finished ones).']],
  ['calendar','Calendar',['Shows month calendars for the date range. It opens on the current month with today outlined; the Today button jumps back to it (and widens the range if today is outside it).','Click an event chip for its details. Colours are per organizer.']],
- ['map','Map',['Events appear at the city of their address. Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “Event’s city” or “Custom pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','Events whose city isn’t in Places are listed under “Not on the map”. Add the city in Places…']],
+ ['map','Map',['Events appear at the city in the address of their Venue (set the address under Venues… and pick the Venue in Event Entry). Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “Event’s city” or “Custom pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','An event that can’t be placed is marked “Not on the map” with the reason: no Venue attached, the Venue has no address, or no known city in the address. Write addresses as Street, City, Postal code; add missing towns under Places….']],
  ['charts','Charts and saved Views',['Pick a Measure, choose which charts to show, and filter by organizer, event type and venue with the chips. + Custom chart… builds your own.','Save view…: stores the current date range, organizers, event types, venues, measure and chosen charts under a name. Choose Private (only you) or Public (everyone signed in).','Views ▾: opens any public view and your own private views. You can delete views you created (Admins can also delete public ones). Once an Admin has published the current database rules, View Only people can save private views too.']],
  ['planning','Planning',['Use Planning to test an idea: pick a venue, ticket price and projected attendance and see cost, cost per seat and break-even attendance. Charts below compare plans.','Other income: enter Projected Store Sales (money made selling things at the event), the number of Vendors, and what each vendor pays for a spot. Together they are taken off what ticket sales need to bring in, and are added to projected profit. If they cover a target on their own, the attendees needed show 0.','Lock in turns a plan into a real event.']],
  ['forecast','Forecasting',['Pick a future event. The venue costs fill in; adjust anything. The page shows attendees needed to break even and for 10%, 25% and 50% profit, and the ticket price needed for your projected attendance. Costs include security (the venue’s daily rate × the number of days the event runs), and store sales and vendor fees count towards each target. The Charts section shows ticket revenue only.','Choose whether profit % is measured on total cost (markup) or on revenue (margin).']],
@@ -2116,7 +2113,7 @@ const HELP=[
  ['display','Display modes',['Light, Dark, Colour-blind and High contrast modes are in the selector at the top right and in Settings › Display. The choice is saved on your device.']],
  ['log','Change log (Admins)',['Settings › Change log lists who changed what and when (add, edit, delete, access changes) to help troubleshoot. “Export .txt” saves it as a text file.','When the log reaches 500 KB, Admins are prompted to download it and then it is cleared, or to clear it without downloading. At 750 KB it is cleared automatically.','About once a month, an Admin who signs in is reminded to make a full backup (Import / Export › Full backup).']],
  ['offline','Working offline',['The page and your data are kept on your device, so the app opens without a connection and changes are saved when you reconnect. You can’t sign in for the first time while offline.']],
- ['security','How your data is secured',['Encrypted in transit: the site is served over HTTPS (GitHub Pages) and the app talks to Google Firebase over HTTPS only. The app redirects to HTTPS if opened insecurely.','Passwords: handled entirely by Firebase Authentication, which stores them salted and hashed. This app never stores or sees your password and Admins cannot read it. Please still use a unique password, since people often reuse one.','Encrypted at rest: Firebase encrypts stored data on Google’s servers.','Access control: only signed-in, approved people can read or change data, and what they can do depends on their access level. With the current database rules published in Firebase, the database itself lets only the creator read a private view and only Admins read the change log. With older rules, the app only hides them.','Outside services: the street map and “Find address” use OpenStreetMap, and the Google Maps button opens Google. Only map areas or the address you look up are sent to them.','Honest limits: event data (names, contacts, addresses) is not additionally encrypted by this app, so someone with full access to the Firebase project could read it. Avoid entering highly sensitive personal information (for example home addresses of private individuals, ID numbers or payment details). Keep the Firebase and GitHub accounts protected with two-step verification.']],
+ ['security','How your data is secured',['Encrypted in transit: the site is served over HTTPS (GitHub Pages) and the app talks to Google Firebase over HTTPS only. The app redirects to HTTPS if opened insecurely.','Passwords: handled entirely by Firebase Authentication, which stores them salted and hashed. This app never stores or sees your password and Admins cannot read it. Please still use a unique password, since people often reuse one.','Encrypted at rest: Firebase encrypts stored data on Google’s servers.','Access control: only signed-in, approved people can read or change data, and what they can do depends on their access level. With the current database rules published in Firebase, the database itself lets only the creator read a private view and only Admins read the change log. With older rules, the app only hides them.','Outside services: the street map and the address search use OpenStreetMap, and the Google Maps button opens Google. Only map areas or the address you look up are sent to them.','Honest limits: event data (names, contacts, addresses) is not additionally encrypted by this app, so someone with full access to the Firebase project could read it. Avoid entering highly sensitive personal information (for example home addresses of private individuals, ID numbers or payment details). Keep the Firebase and GitHub accounts protected with two-step verification.']],
  ['trouble','Troubleshooting',['A red dot at the top right means changes are waiting to save; they are kept on your device and sent when the connection returns.','Event missing? Check the date range and organizer picker, and the hidden-events bar.','Nothing to edit? You probably have View Only access; ask an Admin in Settings › Security.']]];
 function renderHelp(){const v=$('#view-help');
   const go=k=>{const el=document.getElementById('help-'+k);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});};
