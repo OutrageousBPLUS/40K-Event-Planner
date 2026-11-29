@@ -24,8 +24,6 @@ input,select,textarea{background:var(--input);border:var(--bw) solid var(--line)
 [data-theme=contrast] :focus-visible{outline:3px solid var(--focus)}
 body{display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:14px;background:var(--head);color:var(--head-fg);padding:8px 14px;border-bottom:3px solid var(--accent)}
-.brand{font-weight:800;letter-spacing:.12em;font-size:16px;white-space:nowrap}
-.brand b{color:var(--accent)}
 .tabs{display:flex;gap:4px}
 .tabs button{background:transparent;color:var(--head-fg);border:var(--bw) solid transparent;font-weight:600}
 .tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
@@ -162,12 +160,12 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
 .rangenote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px;background:var(--hover);border-bottom:var(--bw) solid var(--accent);font-weight:600}
 .gt td>input.bad{color:var(--warn);font-weight:700}
+.ro .rohide{display:none!important}
 .banner{background:var(--accent);color:var(--accent-fg);padding:6px 14px;font-weight:600}
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand">40K EVENT <b>TRACKER</b></div>
   <nav class="tabs" id="tabs" role="tablist">
     <button data-view="table" role="tab">Table</button>
     <button data-view="calendar" role="tab">Calendar</button>
@@ -186,6 +184,7 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
   </select>
 </header>
 <div id="banner"></div>
+<div id="roleBanner"></div>
 <div id="rangeNote"></div>
 <div class="toolbar">
   <label>From <input type="date" id="from"></label>
@@ -414,7 +413,7 @@ const FBV='10.12.2';
 const fbConfig=()=>FIREBASE_CONFIG||P.get('fbConfig',null);
 const FB_TABLES=['events','organizers','types','venues','plans','reports','charts'];
 const FB={ver:0,tables:{},pend:{},seen:{},err:null,user:null,email:''};
-const fbErrMsg=e=>{const c=e&&e.code||'';if(/permission-denied/.test(c))return 'This Google account has not been given access yet.';if(/unavailable/.test(c))return 'Can’t reach the database right now (offline?).';return (e&&e.message)||String(e);};
+const fbErrMsg=e=>{const c=e&&e.code||'';if(/permission-denied/.test(c))return canEdit()?'This account doesn’t have permission for that.':'Your access is View Only, so changes can’t be saved.';if(/unavailable/.test(c))return 'Can’t reach the database right now (offline?).';return (e&&e.message)||String(e);};
 async function fbLoad(){const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
   const [app,auth,fs]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   const a=app.initializeApp(fbConfig());FB.A=auth;FB.fs=fs;FB.auth=auth.getAuth(a);
@@ -443,41 +442,157 @@ const FirebaseBE={
       for(const r of records.slice(i,i+400)){const ref=fs.doc(FB.db,table,String(r.id).replace(/\//g,'_'));
         if(r._deleted==='1')b.delete(ref);else{const o={...r,_updated:now,_by:FB.email};delete o._deleted;delete o.id;b.set(ref,o);}}
       b.commit().catch(e=>{saveErr=fbErrMsg(e);updateStatus();alert('A change was not accepted by the shared database:\n\n'+saveErr);});}}};
+/* ---------- accounts & permission tiers ---------- */
+// Passwords are handled entirely by Firebase Authentication (stored salted + hashed with scrypt); this page never stores or sees them after sign-in.
+const ROLES={pending:'Waiting for approval',view:'View Only',modify:'Modify',admin:'Admin'};
+let ROLE=IS_LOCAL?'admin':'';
+const canEdit=()=>ROLE==='modify'||ROLE==='admin';
+const isAdmin=()=>ROLE==='admin';
+const pwOK=pw=>pw.length>=8;
+const authMsg=e=>{const c=(e&&e.code)||'';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c))return 'That email and password don’t match an account.';
+  if(/email-already-in-use/.test(c))return 'An account already exists for that email. Sign in instead, or use “I forgot my password”.';
+  if(/weak-password/.test(c))return 'Please choose a longer password (at least 8 characters).';
+  if(/invalid-email/.test(c))return 'That email address doesn’t look right.';
+  if(/too-many-requests/.test(c))return 'Too many attempts. Wait a few minutes and try again, or reset your password.';
+  if(/network-request-failed/.test(c))return 'Can’t reach the sign-in service. Check your internet connection.';
+  if(/operation-not-allowed/.test(c))return 'Email and password sign-in hasn’t been turned on for this app yet (Firebase → Authentication → Sign-in method → Email/Password).';
+  return (e&&e.message)||String(e);};
 function fbGate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',{id:'gate',class:'modal-back',style:'z-index:100'}));
-  const ta=h('textarea',{rows:9,style:'width:100%;font-family:monospace;font-size:12px',placeholder:'const firebaseConfig = {\n  apiKey: "...",\n  authDomain: "...",\n  projectId: "...",\n  appId: "..."\n};'});
-  const parts={setup:[h('p',{},'One-time setup: paste the firebaseConfig from your Firebase project (Project settings → Your apps). Once it is built into the page, nobody else will see this step.'),ta],
-    signin:[h('p',{},'Sign in with the Google account that has been given access to the 40K Event Tracker.')],
-    noaccess:[h('p',{},`You're signed in as ${FB.email||'this account'}, but it hasn't been given access yet.`),h('p',{class:'hint'},'Ask the owner to add this email under “Users…” in the app, then click Try again.')],
-    error:[h('p',{},msg||'Something went wrong.')]}[kind];
-  const btns={setup:[h('button',{class:'primary',onclick:()=>{const t=ta.value;const pick=k=>(t.match(new RegExp(k+'\\s*:\\s*["\\\']([^"\\\']+)'))||[])[1];
-      const cfg={apiKey:pick('apiKey'),authDomain:pick('authDomain'),projectId:pick('projectId'),storageBucket:pick('storageBucket'),messagingSenderId:pick('messagingSenderId'),appId:pick('appId')};
-      if(!cfg.apiKey||!cfg.projectId||!cfg.appId){alert('That doesn’t look like a firebaseConfig — it needs at least apiKey, projectId and appId.');return;}P.set('fbConfig',cfg);location.reload();}},'Continue')],
-    signin:[h('button',{class:'primary',onclick:fbSignIn},'Sign in with Google')],
-    noaccess:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
-    error:[h('button',{onclick:fbSignOut},'Sign out'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')]}[kind];
-  g.replaceChildren(h('div',{class:'modal',role:'dialog'},h('div',{class:'modal-h'},h('h2',{},'40K Event Tracker')),h('div',{class:'modal-b',style:'display:block'},parts),h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns)));}
-async function fbStart(){if(!fbConfig()){fbGate('setup');return false;}
+  const err=h('p',{class:'over',role:'alert'},msg||'');const info=h('p',{class:'hint'});
+  const fld=(l,type,ac)=>{const i=h('input',{type,autocomplete:ac,style:'width:100%'});return [h('label',{class:'flabel',style:'display:block;margin-top:8px'},l,i),i];};
+  const busy=async(btn,fn)=>{btn.disabled=true;err.textContent='';try{await fn();}catch(e){err.textContent=authMsg(e);}finally{btn.disabled=false;}};
+  let body,btns;
+  if(kind==='signin'||kind==='create'||kind==='forgot'){
+    const [lE,em]=fld('Email','email','username');em.value=P.get('lastEmail','');
+    const [lP,pw]=fld('Password','password',kind==='create'?'new-password':'current-password');
+    const [lP2,pw2]=fld('Confirm password','password','new-password');const [lN,nm]=fld('Your name','text','name');
+    const google=h('button',{onclick:fbSignIn},'Sign in with Google');
+    const sw=(k,l)=>h('button',{class:'link',style:'width:auto;text-decoration:underline',onclick:()=>fbGate(k)},l);
+    if(kind==='signin'){
+      const go=h('button',{class:'primary',type:'submit'},'Sign in');
+      const form=h('form',{onsubmit:e=>{e.preventDefault();busy(go,async()=>{P.set('lastEmail',em.value.trim());await FB.A.signInWithEmailAndPassword(FB.auth,em.value.trim(),pw.value);location.reload();});}},
+        lE,lP,h('div',{style:'display:flex;gap:8px;align-items:center;margin-top:12px'},go,h('span',{class:'spacer'}),sw('forgot','I forgot my password')));
+      body=[h('p',{},'Sign in with your email and password, or with Google.'),form,err,h('hr'),h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},google,h('span',{class:'spacer'}),h('span',{class:'hint'},'New here?'),sw('create','Create an account'))];btns=[];}
+    else if(kind==='create'){
+      const go=h('button',{class:'primary',type:'submit'},'Create account');
+      const form=h('form',{onsubmit:e=>{e.preventDefault();const a=em.value.trim();
+        if(!pwOK(pw.value)){err.textContent='Please use at least 8 characters for your password.';return;}
+        if(pw.value!==pw2.value){err.textContent='The two passwords don’t match.';return;}
+        busy(go,async()=>{const c=await FB.A.createUserWithEmailAndPassword(FB.auth,a,pw.value);P.set('lastEmail',a);
+          if(nm.value.trim())try{await FB.A.updateProfile(c.user,{displayName:nm.value.trim()});}catch{}
+          try{await FB.A.sendEmailVerification(c.user);}catch{}location.reload();});}},
+        lN,lE,lP,lP2,h('p',{class:'hint'},'Use at least 8 characters. Please don’t reuse the password from your email account.'),go);
+      body=[h('p',{},'Create an account. After you confirm your email, an Admin needs to approve it before you can see the data.'),form,err,h('div',{style:'margin-top:8px'},sw('signin','← Back to sign in'))];btns=[];}
+    else{const go=h('button',{class:'primary',type:'submit'},'Email me a reset link');
+      const form=h('form',{onsubmit:e=>{e.preventDefault();const a=em.value.trim();if(!a){err.textContent='Enter your email address.';return;}
+        busy(go,async()=>{try{await FB.A.sendPasswordResetEmail(FB.auth,a);}catch(x){if(!/user-not-found|invalid-email/.test(x.code||''))throw x;if(/invalid-email/.test(x.code||''))throw x;}
+          info.textContent=`If there’s a password account for ${a}, a link to choose a new password is on its way. Check your junk folder too. The link works once and expires after a while.`;});}},lE,go);
+      body=[h('p',{},'Enter the email you sign in with and we’ll send you a link to choose a new password.'),form,err,info,h('div',{style:'margin-top:8px'},sw('signin','← Back to sign in'))];btns=[];}
+  }else{
+    body={verify:[h('p',{},`We sent a confirmation link to ${FB.email}. Click it, then come back and click “I’ve confirmed it”.`),h('p',{class:'hint'},'Can’t find it? Check your junk folder, or send it again.'),info,err],
+      pending:[h('p',{},`You’re signed in as ${FB.email}. Your account is waiting for an Admin to approve it.`),h('p',{class:'hint'},'Once an Admin gives you access under Settings → Security, click Try again.'),err],
+      error:[h('p',{},msg||'Something went wrong.')]}[kind];
+    const resend=h('button',{onclick:e=>busy(e.currentTarget,async()=>{await FB.A.sendEmailVerification(FB.auth.currentUser);info.textContent='Sent. Check your inbox.';})},'Send the link again');
+    btns={verify:[h('button',{onclick:fbSignOut},'Sign out'),resend,h('button',{class:'primary',onclick:e=>busy(e.currentTarget,async()=>{await FB.auth.currentUser.reload();await FB.auth.currentUser.getIdToken(true);
+        if(FB.auth.currentUser.emailVerified)location.reload();else err.textContent='Not confirmed yet. Click the link in the email first.';})},'I’ve confirmed it')],
+      pending:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
+      error:[h('button',{onclick:fbSignOut},'Sign out'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')]}[kind];}
+  g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'40K Event Tracker')),h('div',{class:'modal-b',style:'display:block'},body),
+    btns.length?h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns):null));
+  setTimeout(()=>{const f=g.querySelector('input[type=email]');if(f){(f.value?g.querySelector('input[type=password]')||f:f).focus();}},30);}
+// Works out this person's tier. Online: asks the database (the database rules enforce the same tiers). Offline: last known tier on this device.
+async function fbRole(){const fs=FB.fs,me=FB.email,key='role:'+me;
+  if(!navigator.onLine)return P.get(key,'view');
+  const denied=e=>/permission-denied/.test((e&&e.code)||'');let role='';
+  try{await fs.getDocsFromServer(fs.query(fs.collection(FB.db,'users'),fs.limit(1)));role='admin';}catch(e){if(!denied(e))return P.get(key,'view');}
+  if(!role){try{const d=await fs.getDocFromServer(fs.doc(FB.db,'users',me));if(d.exists())role=d.data().role||'pending';}catch(e){if(!denied(e))return P.get(key,'view');}}
+  if(!role){try{const d=await fs.getDocFromServer(fs.doc(FB.db,'access','list'));if(d.exists()&&(d.data().emails||[]).includes(me))role='modify';}catch(e){if(!denied(e))return P.get(key,'view');}}
+  if(!role){role='pending';try{await fs.setDoc(fs.doc(FB.db,'users',me),{email:me,name:FB.user.displayName||'',role:'pending',created:new Date().toISOString(),signin:fbProvider()});}catch(e){}}
+  if(!ROLES[role])role='pending';P.set(key,role);return role;}
+const fbProvider=()=>(FB.user.providerData||[]).map(p=>p.providerId==='password'?'Password':p.providerId==='google.com'?'Google':p.providerId).join(', ');
+async function fbStart(){if(!fbConfig()){fbGate('error','This page is missing its Firebase settings.');return false;}
   try{await fbLoad();}catch(e){fbGate('error','Could not load the sign-in service. Check your internet connection and try again. ('+(e.message||e)+')');return false;}
-  if(!FB.user){fbGate('signin');return false;}
+  if(!FB.user){fbGate('signin',FB.redirectErr?authMsg(FB.redirectErr):'');return false;}
   FB.email=(FB.user.email||'').toLowerCase();
+  if(!FB.user.emailVerified&&navigator.onLine){fbGate('verify');return false;}
+  ROLE=await fbRole();
+  if(ROLE==='pending'){fbGate('pending');return false;}
   await fbListen();
-  if(FB.err&&/permission-denied/.test(FB.err.code||'')){fbGate('noaccess');return false;}
-  $('#gate')?.remove();
-  $('.toolbar').append(h('button',{onclick:manageUsers,title:'Choose which Google accounts can use the app'},'Users…'),
+  if(FB.err&&/permission-denied/.test(FB.err.code||'')){P.set('role:'+FB.email,'pending');fbGate('pending');return false;}
+  $('#gate')?.remove();applyRole();
+  $('.toolbar').append(h('button',{onclick:()=>openSettings('security'),title:'Settings: your access, password, and (Admins) who can use the app'},'Settings…'),
     h('button',{title:`Signed in as ${FB.email}`,onclick:()=>{if(!navigator.onLine){alert('You’re offline. Stay signed in for now: you can’t sign back in until you’re connected.');return;}if(confirm(`Sign out ${FB.email}?`))fbSignOut();}},'Sign out'));
   addEventListener('online',()=>updateStatus());addEventListener('offline',()=>updateStatus());
   return true;}
-async function manageUsers(){const fs=FB.fs;const ref=fs.doc(FB.db,'access','list');let emails=[];
-  if(!navigator.onLine){alert('Connect to the internet to view or change the users list.');return;}
-  try{const s=await fs.getDocFromServer(ref);if(s.exists())emails=s.data().emails||[];}
-  catch(e){alert(/permission-denied/.test(e.code||'')?'Only people with access can view the users list.':'Could not load the users list, so nothing was changed. Try again.');return;}
-  const ta=h('textarea',{rows:12,style:'width:100%;font-family:monospace',value:emails.join('\n'),placeholder:'one Google account email per line'});
-  openModal('Users — who can use the app',h('div',{},h('p',{},'Google accounts listed here can sign in, view and edit everything. One email per line.'),ta,
-      h('p',{class:'hint'},'Only the owner (the email written into the database rules) can change this list. The owner always has access.')),
-    [h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:async()=>{
-      const list=[...new Set(ta.value.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>/.+@.+\..+/.test(x)))];
-      try{await fs.setDoc(ref,{emails:list,_updated:new Date().toISOString(),_by:FB.email});closeModal();alert(`Saved. ${list.length} account${list.length===1?'':'s'} can now use the app.`);}
-      catch(e){alert(/permission-denied/.test(e.code||'')?'Only the owner can change the users list.':'Could not save: '+(e.message||e));}}},'Save')]);}
+// View Only: hide controls that change data and lock the editable cells (the database rejects changes anyway).
+const RO_TXT=/^(\+ |Save$|Delete|Duplicate|Restore full backup|Import |Lock in|✎|🗑|🔒)/,RO_TITLE=/^(Delete|Duplicate|Lock in|Edit|Add a blank|Fill in a new)/;
+function lockRO(root){if(canEdit())return;
+  for(const b of root.querySelectorAll('button:not(.rofix)')){const t=(b.textContent||'').trim(),ti=b.title||'';if(RO_TXT.test(t)||RO_TITLE.test(ti)||b.id==='btnImport'){b.classList.add('rohide');}b.classList.add('rofix');}
+  for(const i of root.querySelectorAll('.gt td input,.gt td select,.gt td textarea,.rform input,.rform select,.rform textarea,.rp-editor input,.rp-editor select,.rp-editor textarea'))if(!i.disabled)i.disabled=true;}
+function applyRole(){document.body.classList.toggle('ro',!canEdit());
+  $('#roleBanner').replaceChildren(...(canEdit()?[]:[h('div',{class:'rangenote'},'View Only: you can look at everything, but not make changes. Forecast numbers you type are for working things out and aren’t saved.')]));
+  if(!canEdit()){lockRO(document.body);new MutationObserver(()=>lockRO(document.body)).observe(document.body,{childList:true,subtree:true});}}
+let roWarned=false;
+function roBlock(){if(canEdit())return false;if(!roWarned){roWarned=true;alert('You have View Only access, so changes can’t be saved. Ask an Admin if you need Modify access.');}return true;}
+
+/* ---------- Settings › Security ---------- */
+async function openSettings(tab){tab=tab||'security';const pane=h('div',{style:'flex:1;min-width:0'});
+  const tabs=[['security','Security'],['display','Display']];
+  const nav=h('div',{style:'display:flex;flex-direction:column;gap:4px;min-width:140px'},tabs.map(([k,l])=>h('button',{class:'rp-item','aria-pressed':k===tab,onclick:e=>{for(const b of nav.children)b.setAttribute('aria-pressed',b===e.currentTarget);show(k);}},l)));
+  const show=k=>k==='display'?settingsDisplay(pane):settingsSecurity(pane);
+  openModal('Settings',h('div',{style:'display:flex;gap:16px;min-height:0;flex:1'},nav,pane),[h('span',{class:'spacer'}),h('button',{class:'primary',onclick:closeModal},'Close')],true);show(tab);}
+function settingsDisplay(pane){const sel=h('select',{value:theme(),onchange:e=>{applyTheme(e.target.value);renderView();}},
+  [['light','Light mode'],['dark','Dark mode'],['colorblind','Color-blind mode'],['contrast','High contrast mode']].map(([v,l])=>h('option',{value:v},l)));
+  pane.replaceChildren(h('h3',{class:'sectionh'},'Display'),h('label',{style:'display:flex;gap:8px;align-items:center;font-weight:600'},'Display mode ',sel),h('p',{class:'hint'},'This choice is saved on this device only.'));}
+async function settingsSecurity(pane){const me=FB.email||S.user;const pwUser=MODE==='firebase'&&(FB.user.providerData||[]).some(p=>p.providerId==='password');
+  const mine=h('div',{},h('h3',{class:'sectionh'},'Security'),h('dl',{class:'kv'},h('dt',{},'Signed in as'),h('dd',{},me),h('dt',{},'Your access'),h('dd',{},h('b',{},ROLES[ROLE]||ROLE)),
+      MODE==='firebase'?[h('dt',{},'Sign-in method'),h('dd',{},fbProvider())]:null),
+    pwUser?h('p',{},h('button',{onclick:async e=>{e.currentTarget.disabled=true;try{await FB.A.sendPasswordResetEmail(FB.auth,FB.email);alert(`A link to choose a new password was sent to ${FB.email}.`);}catch(x){alert(authMsg(x));}}},'Change my password…'),' ',h('span',{class:'hint'},'We’ll email you a secure link.')):null,
+    h('p',{class:'hint'},'View Only: can look at everything. Modify: can add and change events, plans, organizers, venues, types, reports and charts. Admin: everything, plus approving people and setting their access here.'));
+  if(MODE!=='firebase'){pane.replaceChildren(mine,h('p',{class:'hint'},'Permission tiers apply to the web version.'));return;}
+  if(!isAdmin()){pane.replaceChildren(mine);return;}
+  const box=h('div',{},h('p',{class:'hint'},'Loading users…'));pane.replaceChildren(mine,h('h3',{class:'sectionh',style:'margin-top:18px'},'People who can use the app'),box);
+  if(!navigator.onLine){box.replaceChildren(h('p',{},'Connect to the internet to see or change who can use the app.'));return;}
+  const fs=FB.fs;let users=[],legacy=[];
+  try{const q=await fs.getDocsFromServer(fs.collection(FB.db,'users'));users=q.docs.map(d=>({...d.data(),email:d.id}));
+    const l=await fs.getDocFromServer(fs.doc(FB.db,'access','list'));if(l.exists())legacy=l.data().emails||[];}
+  catch(e){box.replaceChildren(h('p',{class:'over'},'Could not load the users list: '+fbErrMsg(e)));return;}
+  const byEmail=new Map(users.map(u=>[u.email,u]));for(const e of legacy)if(!byEmail.has(e))byEmail.set(e,{email:e,role:'modify',legacy:true,signin:'Google'});
+  const list=[...byEmail.values()].sort((a,b)=>(a.role==='pending')-(b.role==='pending')?(a.role==='pending'?-1:1):a.email.localeCompare(b.email));
+  const setRole=async(u,role)=>{const ref=fs.doc(FB.db,'users',u.email);
+    if(u.email===FB.email&&role!=='admin'&&!confirm('You are about to remove your own Admin access. Continue?'))return false;
+    try{await fs.setDoc(ref,{email:u.email,name:u.name||'',role,created:u.created||new Date().toISOString(),signin:u.signin||'',_updated:new Date().toISOString(),_by:FB.email});u.role=role;delete u.legacy;return true;}
+    catch(e){alert('Could not save: '+fbErrMsg(e));return false;}};
+  const remove=async u=>{if(!confirm(`Remove ${u.email}? They will no longer be able to see or change anything.\n\n(Their sign-in itself isn’t deleted; if they sign in again they’ll be waiting for approval.)`))return;
+    try{if(!u.legacy)await fs.deleteDoc(fs.doc(FB.db,'users',u.email));
+      if(legacy.includes(u.email)){legacy=legacy.filter(x=>x!==u.email);await fs.setDoc(fs.doc(FB.db,'access','list'),{emails:legacy,_updated:new Date().toISOString(),_by:FB.email});}
+      settingsSecurity(pane);}catch(e){alert('Could not remove: '+fbErrMsg(e));}};
+  const pend=list.filter(u=>u.role==='pending').length;
+  const tbl=h('table',{class:'res'},h('tr',{},h('th',{},'Email'),h('th',{},'Name'),h('th',{},'Signs in with'),h('th',{},'Access'),h('th',{},'')),
+    list.map(u=>{const sel=h('select',{value:u.role,'aria-label':'Access for '+u.email,onchange:async e=>{const old=u.role;if(!(await setRole(u,e.target.value)))e.target.value=old;else settingsSecurity(pane);}},
+        Object.entries(ROLES).map(([k,l])=>h('option',{value:k},l)));
+      return h('tr',{style:u.role==='pending'?'background:var(--hover)':''},h('td',{},u.email+(u.email===FB.email?' (you)':'')),h('td',{},u.name||''),h('td',{},u.signin||'—'),h('td',{},sel),
+        h('td',{},h('button',{onclick:()=>remove(u)},'Remove')));}));
+  const em=h('input',{type:'email',placeholder:'person@example.com',style:'width:240px'});
+  const rl=h('select',{value:'view'},Object.entries(ROLES).filter(([k])=>k!=='pending').map(([k,l])=>h('option',{value:k},l)));
+  const mk=h('input',{type:'checkbox',checked:true});
+  const add=h('button',{class:'primary',onclick:async()=>{const a=em.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)){alert('Enter a valid email address.');return;}
+    if(byEmail.has(a)&&!confirm(`${a} is already listed. Change their access to ${ROLES[rl.value]}?`))return;add.disabled=true;
+    try{const u=byEmail.get(a)||{email:a,signin:''};if(!(await setRole(u,rl.value)))return;let note='';
+      if(mk.checked){try{await adminCreateLogin(a);note=`\n\nA password login was created and ${a} has been emailed a link to choose their password.`;}
+        catch(x){note=/email-already-in-use/.test(x.code||'')?`\n\n${a} already has a sign-in, so no new login was created. They can sign in as usual (or use “I forgot my password”).`:`\n\nThe access was saved, but the login could not be created: ${authMsg(x)}\nThey can create their own account with this email instead.`;}}
+      alert(`${a} now has ${ROLES[rl.value]} access.`+note);settingsSecurity(pane);}finally{add.disabled=false;}}},'Add user');
+  box.replaceChildren(pend?h('p',{class:'over'},`${pend} ${pend===1?'person is':'people are'} waiting for approval. Pick their access below.`):null,tbl,
+    h('h4',{class:'flabel',style:'margin:14px 0 6px'},'Add a user manually'),
+    h('div',{class:'rp-row'},em,rl,h('label',{style:'display:flex;gap:5px;align-items:center'},mk,'Create a password login and email them a link to set their password'),add),
+    h('p',{class:'hint'},'Without the login, they can sign in with Google (if it’s a Google account) or click “Create an account” with this same email, and they’ll get the access you chose here. The owner set in the database rules is always an Admin.'));}
+// Creates a password login for someone else without signing the Admin out (uses a separate, temporary sign-in session), then emails them a password link.
+async function adminCreateLogin(email){const base=`https://www.gstatic.com/firebasejs/${FBV}/`;const app=await import(base+'firebase-app.js');
+  const sec=app.initializeApp(fbConfig(),'admin-'+uid());const a=FB.A.getAuth(sec);
+  try{const rnd=crypto.getRandomValues(new Uint8Array(24)).reduce((s,b)=>s+b.toString(16).padStart(2,'0'),'')+'Aa1!';
+    await FB.A.createUserWithEmailAndPassword(a,email,rnd);await FB.A.sendPasswordResetEmail(a,email);await FB.A.signOut(a);}
+  finally{try{await app.deleteApp(sec);}catch{}}}
 
 const MODE=IS_LOCAL?'local':(fbConfig()||!clientId())?'firebase':'graph';
 const BE=MODE==='local'?LocalBE:MODE==='firebase'?FirebaseBE:GraphBE;
@@ -533,6 +648,7 @@ function flushOutbox(){const run=async()=>{let ob=outbox();if(!ob.length){saveEr
   const p=saveChain.then(run,run);saveChain=p.catch(()=>{});return p;}
 async function saveRecs(table,recs){
   if(!recs.length)return;
+  if(roBlock())return;
   recs=recs.map(r=>{const o={};for(const [k,v] of Object.entries(r))if(!k.startsWith('_')||k==='_deleted')o[k]=v==null?'':String(v);return o;});
   const arr=S.tables[table];
   for(const r of recs){const i=arr.findIndex(x=>x.id===r.id);if(r._deleted==='1'){if(i>=0)arr.splice(i,1);}else if(i>=0)arr[i]=r;else arr.push(r);}
@@ -558,7 +674,7 @@ function updateStatus(){const el=$('#status');const t=lastSync?lastSync.toLocale
   if(MODE==='firebase'){const pend=Object.values(FB.pend).some(Boolean);if(!navigator.onLine)online=false;
     if(!navigator.onLine){cls+=' err';txt='Offline — changes are kept on this device and will sync when you’re back online';}
     else if(saveErr){cls+=' err';txt='A change was not saved';}
-    else txt=`${FB.email} · ${pend?'saving…':'all changes saved'}`;
+    else txt=`${FB.email}${ROLE&&ROLE!=='modify'?' ('+ROLES[ROLE]+')':''} · ${pend?'saving…':'all changes saved'}`;
     el.className=cls;el.replaceChildren(h('span',{class:'dot'}),txt);el.title=(saveErr?`Last error: ${saveErr}\n\n`:'')+`Database: ${S.dataDir}\nChanges save instantly, appear for everyone in real time, and keep working offline.\nOffline copy of the app on this device: ${offlineReady?'ready':'not ready yet'}`;return;}
   if(!online){cls+=' err';txt=IS_LOCAL?(q?`${q} change${q===1?'':'s'} kept on this PC — close and reopen the app to save`:'App service stopped — close and reopen the app'):(q?`Offline — ${q} change${q===1?'':'s'} kept in this browser`:'Can’t reach OneDrive — retrying…');}
   else if(q){cls+=' err';txt=`${q} change${q===1?'':'s'} waiting to save…`;}
@@ -588,8 +704,17 @@ const PAL={light:['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#
  colorblind:['#0072B2','#E69F00','#009E73','#CC79A7','#56B4E9','#D55E00','#F0E442','#000000','#332288','#88CCEE','#44AA99','#117733','#999933','#DDCC77','#CC6677','#882255','#AA4499'],
  contrast:['#ff3333','#ffff00','#00ffff','#ff00ff','#00ff66','#ff9900','#9999ff','#ffffff','#ff99cc','#66ccff','#ccff33','#ff6600']};
 const theme=()=>document.documentElement.dataset.theme||'light';
-const pal=i=>{const p=PAL[theme()];return p[((i%p.length)+p.length)%p.length]};
-function orgColor(id){if(!id||id==='__none')return '#9e9e9e';const o=S.orgMap[id];if(o&&/^#[0-9a-f]{6}$/i.test(o.color||'')&&(theme()==='light'||theme()==='dark'))return o.color;const i=S.orgIdx?.[id];return pal(i==null?0:i);}
+// Past the end of the fixed list, new colours are generated (golden-angle hue steps) so nothing repeats.
+function hslHex(hh,ss,ll){ss/=100;ll/=100;const k=n=>(n+hh/30)%12,a=ss*Math.min(ll,1-ll),f=n=>ll-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
+const pal=i=>{const t=theme(),p=PAL[t];i=Math.max(0,Math.floor(i)||0);if(i<p.length)return p[i];const j=i-p.length,hue=(j*137.508+23)%360,step=j%3;
+  const L=t==='dark'?[62,72,54][step]:t==='contrast'?[58,70,50][step]:[40,52,32][step];return hslHex(hue,t==='contrast'?100:[72,60,85][step],L);};
+// Each organizer gets its own colour: a picked colour is used as-is in every display mode; the rest get
+// automatic colours that skip any colour someone already picked.
+function orgColors(){const t=theme(),orgs=S.tables.organizers;if(S._oc&&S._oc.t===t&&S._oc.o===orgs&&S._oc.n===orgs.length&&S._oc.sig===orgs.map(o=>o.color||'').join())return S._oc.m;
+  const m={},taken=new Set();for(const o of orgs)if(/^#[0-9a-f]{6}$/i.test(o.color||'')){m[o.id]=o.color;taken.add(o.color.toLowerCase());}
+  let i=0;for(const id of orgs.map(o=>o.id).sort()){if(m[id])continue;while(taken.has(pal(i).toLowerCase()))i++;m[id]=pal(i);taken.add(m[id].toLowerCase());i++;}
+  S._oc={t,o:orgs,n:orgs.length,sig:orgs.map(o=>o.color||'').join(),m};return m;}
+function orgColor(id){if(!id||id==='__none')return '#9e9e9e';return orgColors()[id]||pal(S.orgIdx?.[id]??0);}
 function inkOn(hex){const c=hex.replace('#','');const [r,g,b]=[0,2,4].map(i=>parseInt(c.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.4?'#000':'#fff';}
 const markers=()=>theme()==='colorblind'||theme()==='contrast';
 
@@ -793,7 +918,7 @@ function listManager({title,table,fields,hint,addLabel,afterSave}){
     const del=removed.filter(o=>orig.has(o.id)).map(o=>({...orig.get(o.id),_deleted:'1'}));
     await saveRecs(table,[...changed,...del]);if(afterSave)await afterSave(changed,orig);closeModal();renderAll();};
   openModal(title,g.el,[h('span',{class:'hint'},hint),h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:save},'Save')],true);
-  setTimeout(()=>{if(!work.length){$('.modal .gridbar button.primary').click();}},0);}
+  setTimeout(()=>{if(!work.length&&canEdit()){$('.modal .gridbar button.primary').click();}},0);}
 function manageOrgs(){listManager({title:'Organizers',table:'organizers',fields:OF,addLabel:'+ Add organizer',
   hint:'Organizers and their contacts fill the Organizer / Contact dropdowns. Picking an organizer in the events table fills in its contacts.'});}
 function manageVenues(){listManager({title:'Venues',table:'venues',fields:VF,addLabel:'+ Add venue',
@@ -1403,7 +1528,7 @@ function renderForecast(){const v=$('#view-forecast');const t0=today();const evs
   const draft={...e0};const res=h('div');
   const form=h('div',{class:'fc-form'});let hi=0;const heads=['Venue','Tables & chairs','Tickets'];form.append(h('h4',{},heads[hi++]));
   for(const f of FC_FIELDS){if(!f){form.append(h('h4',{},heads[hi++]));continue;}const [l,k,t]=f;
-    const key='fc|'+e0.id+'|'+k;const save=val=>{const cur=curEvent(e0.id);if(!cur)return;val=val.trim();if((cur[k]||'')===val)return;saveRecs('events',[{...cur,[k]:val}]);};
+    const key='fc|'+e0.id+'|'+k;const save=val=>{if(!canEdit())return;const cur=curEvent(e0.id);if(!cur)return;val=val.trim();if((cur[k]||'')===val)return;saveRecs('events',[{...cur,[k]:val}]);};
     const on={'aria-label':l,value:draft[k]||'',oninput:e=>{const el=e.target;draft[k]=el.value;drawRes();debounceSave(key,()=>save(el.value));},onchange:e=>{cancelSave(key);save(e.target.value);}};
     if(t==='venue'){const vs=venueList();const cur=draft.venueId||'';form.append(h('label',{},'Venue ',h('button',{class:'hbtn',style:'color:var(--accent)',title:'Edit the Venues list',onclick:manageVenues},'✎')),
       h('select',{'aria-label':'Venue',value:cur,onchange:e=>{const c2=curEvent(e0.id);if(!c2)return;saveRecs('events',[applyVenue({...c2},e.target.value)]);renderForecast();}},h('option',{value:''},'— select a venue —'),...vs.map(x=>h('option',{value:x.id},x.name||'(unnamed)')),cur&&!S.venueMap[cur]?h('option',{value:cur},'(removed venue)'):null));continue;}
