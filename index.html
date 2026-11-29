@@ -402,7 +402,14 @@ const GraphBE={
     const item=await res.json().catch(()=>null);if(item&&item.eTag)GB.cache[name]={eTag:item.eTag,recs:csvToRecs(csv)};}};
 /* ---------- Firebase (Google) web version: sign-in, realtime shared database, offline cache ---------- */
 // Paste the firebaseConfig object from the Firebase console here (it is not a secret; access is controlled by the database rules).
-const FIREBASE_CONFIG=null;
+const FIREBASE_CONFIG={
+  apiKey:'AIzaSyBpdinOH7NvK6Bc7r8HyXMSoXHGCm58DVc',
+  authDomain:'k-event-planner.firebaseapp.com',
+  projectId:'k-event-planner',
+  storageBucket:'k-event-planner.firebasestorage.app',
+  messagingSenderId:'249075222251',
+  appId:'1:249075222251:web:e6bbd10ddd471e467020ae'
+};
 const FBV='10.12.2';
 const fbConfig=()=>FIREBASE_CONFIG||P.get('fbConfig',null);
 const FB_TABLES=['events','organizers','types','venues','plans','reports','charts'];
@@ -413,7 +420,8 @@ async function fbLoad(){const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
   const a=app.initializeApp(fbConfig());FB.A=auth;FB.fs=fs;FB.auth=auth.getAuth(a);
   try{FB.db=fs.initializeFirestore(a,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})});}
   catch(e){FB.db=fs.initializeFirestore(a,{localCache:fs.memoryLocalCache()});}
-  try{await auth.getRedirectResult(FB.auth);}catch(e){FB.redirectErr=e;}
+  // Skipped with no connection, so it can't hold up an offline start (the saved sign-in is still used).
+  if(navigator.onLine)try{await auth.getRedirectResult(FB.auth);}catch(e){FB.redirectErr=e;}
   FB.user=await new Promise(ok=>{const un=auth.onAuthStateChanged(FB.auth,u=>{un();ok(u);});});return FB.user;}
 async function fbSignIn(){const p=new FB.A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await FB.A.signInWithPopup(FB.auth,p);location.reload();}
@@ -456,11 +464,13 @@ async function fbStart(){if(!fbConfig()){fbGate('setup');return false;}
   if(FB.err&&/permission-denied/.test(FB.err.code||'')){fbGate('noaccess');return false;}
   $('#gate')?.remove();
   $('.toolbar').append(h('button',{onclick:manageUsers,title:'Choose which Google accounts can use the app'},'Users…'),
-    h('button',{title:`Signed in as ${FB.email}`,onclick:()=>{if(confirm(`Sign out ${FB.email}?`))fbSignOut();}},'Sign out'));
+    h('button',{title:`Signed in as ${FB.email}`,onclick:()=>{if(!navigator.onLine){alert('You’re offline. Stay signed in for now: you can’t sign back in until you’re connected.');return;}if(confirm(`Sign out ${FB.email}?`))fbSignOut();}},'Sign out'));
   addEventListener('online',()=>updateStatus());addEventListener('offline',()=>updateStatus());
   return true;}
 async function manageUsers(){const fs=FB.fs;const ref=fs.doc(FB.db,'access','list');let emails=[];
-  try{const s=await fs.getDoc(ref);if(s.exists())emails=s.data().emails||[];}catch(e){}
+  if(!navigator.onLine){alert('Connect to the internet to view or change the users list.');return;}
+  try{const s=await fs.getDocFromServer(ref);if(s.exists())emails=s.data().emails||[];}
+  catch(e){alert(/permission-denied/.test(e.code||'')?'Only people with access can view the users list.':'Could not load the users list, so nothing was changed. Try again.');return;}
   const ta=h('textarea',{rows:12,style:'width:100%;font-family:monospace',value:emails.join('\n'),placeholder:'one Google account email per line'});
   openModal('Users — who can use the app',h('div',{},h('p',{},'Google accounts listed here can sign in, view and edit everything. One email per line.'),ta,
       h('p',{class:'hint'},'Only the owner (the email written into the database rules) can change this list. The owner always has access.')),
@@ -549,7 +559,7 @@ function updateStatus(){const el=$('#status');const t=lastSync?lastSync.toLocale
     if(!navigator.onLine){cls+=' err';txt='Offline — changes are kept on this device and will sync when you’re back online';}
     else if(saveErr){cls+=' err';txt='A change was not saved';}
     else txt=`${FB.email} · ${pend?'saving…':'all changes saved'}`;
-    el.className=cls;el.replaceChildren(h('span',{class:'dot'}),txt);el.title=(saveErr?`Last error: ${saveErr}\n\n`:'')+`Database: ${S.dataDir}\nChanges save instantly, appear for everyone in real time, and keep working offline.`;return;}
+    el.className=cls;el.replaceChildren(h('span',{class:'dot'}),txt);el.title=(saveErr?`Last error: ${saveErr}\n\n`:'')+`Database: ${S.dataDir}\nChanges save instantly, appear for everyone in real time, and keep working offline.\nOffline copy of the app on this device: ${offlineReady?'ready':'not ready yet'}`;return;}
   if(!online){cls+=' err';txt=IS_LOCAL?(q?`${q} change${q===1?'':'s'} kept on this PC — close and reopen the app to save`:'App service stopped — close and reopen the app'):(q?`Offline — ${q} change${q===1?'':'s'} kept in this browser`:'Can’t reach OneDrive — retrying…');}
   else if(q){cls+=' err';txt=`${q} change${q===1?'':'s'} waiting to save…`;}
   else if(saveErr){cls+=' err';txt='Last save failed';}
@@ -1489,6 +1499,10 @@ function rangeFor(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();const D
     case 'last12':return setRange(D(y-1,m,n.getDate()+1),iso(n));case 'thisYear':return setRange(`${y}-01-01`,`${y}-12-31`);
     case 'lastYear':return setRange(`${y-1}-01-01`,`${y-1}-12-31`);case 'nextYear':return setRange(`${y+1}-01-01`,`${y+1}-12-31`);case 'all':return setRange('','');}}
 function applyTheme(t){document.documentElement.dataset.theme=t;$('#theme').value=t;P.set('theme',t);}
+// Keeps a copy of the app on this device so the page itself opens with no connection (see sw.js).
+let offlineReady=false;
+function setupOffline(){if(!('serviceWorker' in navigator))return;
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;updateStatus();}).catch(e=>console.warn('Offline copy not set up:',e));}
 async function init(){applyTheme(P.get('theme','light'));$('#from').value=S.from||'';$('#to').value=S.to||'';
   $('#theme').onchange=e=>{applyTheme(e.target.value);renderView();};
   $('#from').onchange=e=>setRange(e.target.value,S.to);$('#to').onchange=e=>setRange(S.from,e.target.value);
@@ -1496,6 +1510,7 @@ async function init(){applyTheme(P.get('theme','light'));$('#from').value=S.from
   $('#orgBtn').onclick=e=>orgPopup(e.currentTarget);$('#btnOrgs').onclick=manageOrgs;$('#btnTypes').onclick=manageTypes;$('#btnVenues').onclick=manageVenues;
   $('#btnExport').onclick=e=>exportMenu(e.currentTarget);$('#btnImport').onclick=e=>importMenu(e.currentTarget);
   for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>setView(b.dataset.view);
+  if(MODE==='firebase')setupOffline();
   if(MODE==='firebase'&&!(await fbStart()))return;
   if(MODE==='graph'&&!(await webStart()))return;
   try{await load();if(outbox().length&&await flushOutbox())await load();}catch(e){online=false;}
