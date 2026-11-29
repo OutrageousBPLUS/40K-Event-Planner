@@ -201,7 +201,7 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
 .cal .d.today{outline:2px solid var(--accent);outline-offset:-2px}
 .calbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .homegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:14px 0}
-.homecard{text-align:left;border:var(--bw) solid var(--line);border-radius:8px;padding:12px 14px;background:var(--panel);cursor:pointer;display:block;color:var(--fg);font:inherit}
+.homecard{text-align:left;border:var(--bw) solid var(--line);border-radius:8px;padding:12px 14px;background:var(--panel);cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;white-space:normal;overflow-wrap:break-word;min-width:0;color:var(--fg);font:inherit}
 .homecard:hover,.homecard:focus-visible{border-color:var(--accent);background:var(--hover)}
 .homecard b{display:block;font-size:15px;margin-bottom:4px}
 .helpwrap{display:flex;gap:20px;align-items:flex-start}
@@ -318,18 +318,19 @@ const EF=[
  {k:'primaryContact',l:'Primary Contact',t:'contact',w:165,mgr:'orgs'},
  {k:'secondaryContact',l:'Secondary Contact',t:'contact',w:165,mgr:'orgs'},
  {k:'name',l:'Event Name',t:'text',w:210},
- {k:'venueId',l:'Event Venue',t:'venue',w:180,mgr:'venues'},
+ {k:'venueId',l:'Venue',t:'venue',w:180,mgr:'venues'},
  {k:'type',l:'Type of Event',t:'type',w:165,mgr:'types'},
  {k:'street',l:'Street Address',t:'text',w:190},
  {k:'city',l:'City',t:'city',w:140},
  {k:'postal',l:'Postal Code',t:'text',w:100},
  {k:'attending',l:'Attendance',t:'num',w:92},
  {k:'tickets',l:'Tickets Available',t:'num',w:92},
- {k:'capacity',l:'Capacity',t:'num',w:92},
+ {k:'capacity',l:'Max Event Size',t:'num',w:100},
  {k:'venueCost',l:'Cost of Venue',t:'money',w:115},
  {k:'venueCapacity',l:'Venue Capacity',t:'num',w:92,g:'f'},
  {k:'rentalDays',l:'Venue Rental Days',t:'num',w:92,g:'f'},
  {k:'costPerDay',l:'Venue Cost / Day',t:'money',w:115,g:'f'},
+ {k:'securityRate',l:'Security Daily Rate',t:'money',w:115,g:'f'},
  {k:'tableRental',l:'Table Rentals',t:'yn',w:84,g:'f'},
  {k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:115,g:'f'},
  {k:'tablePurchaseCost',l:'Table Purchase Cost',t:'money',w:115,g:'f'},
@@ -339,22 +340,24 @@ const EF=[
  ...xf('f'),...usef('f'),
  {k:'ticketPrice',l:'Ticket Price',t:'money',w:100,g:'f'},
  {k:'projected',l:'Projected Attendance',t:'num',w:100,g:'f'},
+ {k:'storeSales',l:'Projected Store Sales',t:'money',w:130,g:'f'},{k:'vendors',l:'Vendors',t:'num',w:90,g:'f'},{k:'vendorFee',l:'Vendor Spot Fee (each)',t:'money',w:140,g:'f'},
 ];
 const OF=[
  {k:'name',l:'Organizer',w:190},{k:'primaryContact',l:'Primary Contact',w:170},{k:'primaryEmail',l:'Primary Email',w:200},{k:'primaryPhone',l:'Primary Phone',w:130},
  {k:'secondaryContact',l:'Secondary Contact',w:170},{k:'secondaryEmail',l:'Secondary Email',w:200},{k:'secondaryPhone',l:'Secondary Phone',w:130},{k:'addresses',l:'Addresses',t:'addr',w:300},{k:'color',l:'Chart Colour',w:110,t:'color'},{k:'notes',l:'Notes',w:240}];
-const VF=[{k:'name',l:'Venue',w:200},{k:'venueCapacity',l:'Venue Capacity',t:'num',w:100},{k:'rentalDays',l:'Required Rental Days',t:'num',w:110},{k:'costPerDay',l:'Cost per Day',t:'money',w:110},
+const VF=[{k:'name',l:'Venue',w:200},{k:'address',l:'Address',w:200},{k:'venueCapacity',l:'Venue Capacity',t:'num',w:100},{k:'rentalDays',l:'Required Rental Days',t:'num',w:110},{k:'costPerDay',l:'Cost per Day',t:'money',w:110},{k:'securityRate',l:'Security Daily Rate',t:'money',w:115},
  {k:'tableRental',l:'Table Rentals',t:'yn',w:90},{k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:115},{k:'tablePurchaseCost',l:'Table Purchase Cost',t:'money',w:125},
  {k:'chairRental',l:'Chair Rentals',t:'yn',w:90},{k:'chairRentalCost',l:'Chair Rental Cost',t:'money',w:115},{k:'chairPurchaseCost',l:'Chair Purchase Cost',t:'money',w:125},
  ...xf(0),
- {k:'address',l:'Address',w:200},{k:'notes',l:'Notes',w:200}];
-const VENUE_KEYS=['venueCapacity','rentalDays','costPerDay','tableRental','tableRentalCost','tablePurchaseCost','chairRental','chairRentalCost','chairPurchaseCost',...XK];
+ {k:'notes',l:'Notes',w:200}];
+const VENUE_KEYS=['venueCapacity','rentalDays','costPerDay','securityRate','tableRental','tableRentalCost','tablePurchaseCost','chairRental','chairRentalCost','chairPurchaseCost',...XK];
 const PF=[{k:'name',l:'Plan / Event Name',t:'text',w:210},{k:'organizerId',l:'Organizer',t:'org',w:160,mgr:'orgs'},{k:'type',l:'Type of Event',t:'type',w:150,mgr:'types'},
  {k:'date',l:'Tentative Date',t:'date',w:132},{k:'venueId',l:'Venue',t:'venue',w:180,mgr:'venues'},
- {k:'venueCapacity',l:'Venue Capacity',t:'num',w:92},{k:'rentalDays',l:'Rental Days',t:'num',w:84},{k:'costPerDay',l:'Venue Cost / Day',t:'money',w:110},
+ {k:'venueCapacity',l:'Venue Capacity',t:'num',w:92},{k:'rentalDays',l:'Rental Days',t:'num',w:84},{k:'costPerDay',l:'Venue Cost / Day',t:'money',w:110},{k:'securityRate',l:'Security Daily Rate',t:'money',w:115},
  {k:'venueCost',l:'Flat Venue Cost',t:'money',w:110},{k:'tableRental',l:'Table Rentals',t:'yn',w:84},{k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:110},
  {k:'tablePurchaseCost',l:'Table Purchase Cost',t:'money',w:115},{k:'chairRental',l:'Chair Rentals',t:'yn',w:84},{k:'chairRentalCost',l:'Chair Rental Cost',t:'money',w:110},
  {k:'chairPurchaseCost',l:'Chair Purchase Cost',t:'money',w:115},...xf(0),...usef(0),{k:'ticketPrice',l:'Ticket Price',t:'money',w:100},{k:'projected',l:'Projected Attendance',t:'num',w:100},
+ {k:'storeSales',l:'Projected Store Sales',t:'money',w:130},{k:'vendors',l:'Vendors',t:'num',w:90},{k:'vendorFee',l:'Vendor Spot Fee (each)',t:'money',w:140},
  {k:'notes',l:'Notes',t:'text',w:220}];
 const TF=[{k:'name',l:'Event Type',w:320},{k:'days',l:'Days',w:110,t:'num'}];
 const TARGETS=[{k:'be',l:'Break-even',p:0},{k:'p10',l:'10% profit',p:.10},{k:'p25',l:'25% profit',p:.25},{k:'p50',l:'50% profit',p:.50}];
@@ -378,7 +381,8 @@ const venueList=()=>[...S.tables.venues].sort((a,b)=>(a.name||'').localeCompare(
 const venueColor=id=>!id||id==='__none'?'#9e9e9e':pal((S.venueIdx?.[id]??0)+7);
 const venueName=id=>id?(S.venueMap[id]?.name||'(removed venue)'):'';
 const slugOf=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
-function applyVenue(r,id){r.venueId=id||'';const v=S.venueMap[id];if(!v)return r;for(const k of VENUE_KEYS)r[k]=v[k]||'';
+function applyVenue(r,id,prev=r.venueId){const old=prev&&prev!==id?S.venueMap[prev]:null;r.venueId=id||'';const v=S.venueMap[id];if(!v)return r;
+  if(old){if(r.capacity&&r.capacity===old.venueCapacity)r.capacity='';const was=num(old.rentalDays)*num(old.costPerDay);if(was>0&&num(r.venueCost)===Math.round(was*100)/100)r.venueCost='';}for(const k of VENUE_KEYS)r[k]=v[k]||'';
   const d=num(v.rentalDays),c=num(v.costPerDay);if(d>0&&c>0)r.venueCost=String(Math.round(d*c*100)/100);if(!hasNum(r.capacity)&&hasNum(v.venueCapacity))r.capacity=v.venueCapacity;return r;}
 // One-time: turn existing free-text event locations into Venues (same ids on every PC, so no duplicates).
 function migrateVenues(){const need=S.tables.events.filter(e=>!e.venueId&&((e.venue||'').trim()||(e.location||'').trim()));if(!need.length)return;
@@ -777,9 +781,16 @@ function costs(e){const days=num(e.rentalDays),rate=num(e.costPerDay);
   const pick=(flag,rent,buy)=>flag==='Yes'?num(rent):flag==='No'?num(buy):(hasNum(rent)?num(rent):num(buy));
   const tables=pick(e.tableRental,e.tableRentalCost,e.tablePurchaseCost),chairs=pick(e.chairRental,e.chairRentalCost,e.chairPurchaseCost);
   const modular=e.useModular==='Yes'?num(e.modularCost):0,internet=e.useInternet==='Yes'?num(e.internetCost):0,av=e.useAV==='Yes'?num(e.avCost):0;
-  return {venue,venueCalc,days,rate,tables,chairs,modular,internet,av,total:venue+tables+chairs+modular+internet+av};}
+  const secDays=eventDays(e),secRate=num(e.securityRate),security=secRate*secDays;
+  return {venue,venueCalc,days,rate,tables,chairs,modular,internet,av,security,secDays,secRate,total:venue+tables+chairs+modular+internet+av+security};}
+// How long the event runs: start to end date; without both dates, the Days setting of its event type.
+function eventDays(e){if(e.date&&e.endDate&&e.endDate>=e.date){const n=Math.round((pd(e.endDate)-pd(e.date))/864e5)+1;if(n>=1)return n;}return e.type?typeDays(e.type):1;}
+// Planned money besides tickets: projected store sales plus what vendors pay for their spots.
+const otherIncome=e=>num(e.storeSales)+num(e.vendors)*num(e.vendorFee);
+// What ticket sales still have to bring in to reach a profit target.
+const ticketsNeed=(e,total,p)=>Math.max(0,revNeeded(total,p)-otherIncome(e));
 function revNeeded(total,p){return S.basis==='revenue'?(p>=1?Infinity:total/(1-p)):total*(1+p);}
-function peopleNeeded(e,p){const c=costs(e).total,price=num(e.ticketPrice);if(!(c>0)||!(price>0))return null;return Math.ceil(revNeeded(c,p)/price-1e-9);}
+function peopleNeeded(e,p){const c=costs(e).total,price=num(e.ticketPrice);if(!(c>0))return null;const need=ticketsNeed(e,c,p);if(need<=0)return 0;if(!(price>0))return null;return Math.ceil(need/price-1e-9);}
 function capOf(e){const b=num(e.venueCapacity)||num(e.capacity)||0;return b+(e.useModular==='Yes'?num(e.modularCapacity):0);}
 
 /* ---------- colours ---------- */
@@ -893,9 +904,8 @@ class Grid{
 }
 
 /* ---------- pop-up form for one event / plan (fields run top to bottom) ---------- */
-function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','date','_overlap','venueId']],['Venue & costs',PF.slice(5,PF.findIndex(f=>f.k==='ticketPrice')).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Notes',['notes']]];
-  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Address',['_addrpick','street','city','postal','_maplink','_addrnote']],['Attendance',['attending','tickets','capacity','venueCost']],
-    ['Venue details & costs',['venueCapacity','rentalDays','costPerDay','tableRental','tableRentalCost','tablePurchaseCost','chairRental','chairRentalCost','chairPurchaseCost',...XK,...USE_KEYS]],['Tickets & forecast',['ticketPrice','projected']]];}
+function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','date','_overlap','venueId']],['Venue & costs',PF.slice(5,PF.findIndex(f=>f.k==='ticketPrice')).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Other income',['storeSales','vendors','vendorFee']],['Notes',['notes']]];
+  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Address',['_addrpick','street','city','postal','_maplink','_addrnote']],['Attendance',['attending','tickets','capacity']],['Costs & tickets',['venueCost',...USE_KEYS,'ticketPrice','projected']]];}
 function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));fmap._overlap={k:'_overlap',l:'',t:'overlap'};fmap._addrpick={k:'_addrpick',l:'Address to use',t:'addrpick'};fmap._addrnote={k:'_addrnote',l:'',t:'addrnote'};fmap._maplink={k:'_maplink',l:'',t:'maplink'};
   const isNew=!existing;const draft=existing?{...existing}:{id:uid()};
   if(isNew&&table==='events'){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d=S.to;draft.date=d;draft.endDate=d;}
@@ -907,7 +917,7 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
       if(f.k==='date'||f.k==='type'){draft.endDate=autoEnd(draft)||draft.endDate||'';redraw=true;}
       if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val],prev=S.orgMap[v];draft.primaryContact=o?.primaryContact||'';draft.secondaryContact=o?.secondaryContact||'';
         const wasOrg=!(draft.street||draft.city)||orgAddrs(prev).some(a=>sameAddr(a,draft));if(wasOrg&&!forceNew){const a=orgAddrs(o)[0];draft.street=a?.street||'';draft.city=a?.city||'';draft.postal=a?.postal||'';}redraw=true;}
-      if(f.k==='venueId'){applyVenue(draft,val);redraw=true;}
+      if(f.k==='venueId'){applyVenue(draft,val,v);redraw=true;}
       if(redraw)draw();else calc();};
     const a={id:'rf-'+f.k,'aria-label':f.l,value:v,oninput:e=>{set(e.target.value);calc();},onchange:e=>changed(e.target.value.trim?e.target.value.trim():e.target.value)};
     switch(f.t){case 'date':return h('input',{...a,type:'date'});case 'num':return h('input',{...a,type:'number',min:'0',step:'1'});case 'money':return h('input',{...a,type:'number',min:'0',step:'0.01'});
@@ -945,10 +955,10 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
     if(draft.city&&!findPlace(draft.city))t+=` “${draft.city}” isn’t in the Places list yet, so this event won’t show on the Map until you add it (Places…).`;addrNoteEl.textContent=t;}
   const calcEl=h('div',{class:'calcline'});
 
-  function calc(){refreshOverlap();refreshAddr();const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`];
+  function calc(){refreshOverlap();refreshAddr();const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected);const parts=[`Total cost: <b>${money(c.total)}</b>`+(c.security?` (includes security: ${c.secDays} day${c.secDays===1?'':'s'} × ${money(c.secRate)})`:'')+(otherIncome(draft)?` · Other income: <b>${money(otherIncome(draft))}</b>`:'')];
     if(c.total>0&&price>0)parts.push('Attendees needed: '+TARGETS.map(T=>`${T.l} <b>${peopleNeeded(draft,T.p)}</b>`).join(' · '));
     else if(c.total>0)parts.push('Add a ticket price to see attendees needed.');
-    if(c.total>0&&proj>0)parts.push(`Ticket price needed for ${proj} attendees: break-even <b>${money(revNeeded(c.total,0)/proj)}</b> · 50% profit <b>${money(revNeeded(c.total,.5)/proj)}</b>`);
+    if(c.total>0&&proj>0)parts.push(`Ticket price needed for ${proj} attendees: break-even <b>${money(ticketsNeed(draft,c.total,0)/proj)}</b> · 50% profit <b>${money(ticketsNeed(draft,c.total,.5)/proj)}</b>`);
     calcEl.innerHTML=parts.join('<br>');}
   function draw(){const focusId=document.activeElement&&document.activeElement.id;body.replaceChildren();
     for(const [title,keys] of formSections(table)){body.append(h('h4',{},title));
@@ -972,7 +982,7 @@ function cellEditor(table,getGrid,rec,f){const id=rec.id,v=rec[f.k]??'';
     if(f.k==='date'||f.k==='type')r.endDate=autoEnd(r);
     if(f.k==='organizerId'&&table==='events'){const o=S.orgMap[val],prev=S.orgMap[cur.organizerId];r.primaryContact=o?.primaryContact||'';r.secondaryContact=o?.secondaryContact||'';
       if(!(cur.street||cur.city)||orgAddrs(prev).some(a=>sameAddr(a,cur))){const a=orgAddrs(o)[0];r.street=a?.street||'';r.city=a?.city||'';r.postal=a?.postal||'';}}
-    if(f.k==='venueId')r=applyVenue(r,val);
+    if(f.k==='venueId')r=applyVenue(r,val,cur.venueId);
     saveRecs(table,[r]);if(table==='events'&&(f.k==='street'||f.k==='city'||f.k==='postal'))debounceSave('learn|'+id,()=>{const c=curEvent(id);c&&learnAddress(c);},3500);
     setTimeout(()=>{getGrid()?.refreshRow(id);if(table==='plans')schedulePlanCharts();},0);};
   const key=table+'|'+id+'|'+f.k;const a={'aria-label':f.l,value:v,onchange:e=>{cancelSave(key);commit(e.target.tagName==='SELECT'?e.target.value:e.target.value.trim());},
@@ -1043,7 +1053,7 @@ async function pasteRecords(table,matrix,keys,ids,grid){if(roBlock())return fals
       else set[k]=v;});
     const changed=k=>k in set&&(set[k]||'')!==((old&&old[k])||'');
     Object.assign(r,set);
-    if(changed('venueId')&&set.venueId){applyVenue(r,set.venueId);for(const [k,v] of Object.entries(set))if(v!=='')r[k]=v;}
+    if(changed('venueId')&&set.venueId){applyVenue(r,set.venueId,old?.venueId);for(const [k,v] of Object.entries(set))if(v!=='')r[k]=v;}
     if(table==='events'){
       if(changed('organizerId')){const o=S.orgMap[r.organizerId]||newOrgs.find(x=>x.id===r.organizerId);
         for(const k of ['primaryContact','secondaryContact'])if(!set[k])r[k]=o?.[k]||'';
@@ -1069,7 +1079,7 @@ function gridPaste(table){return (grid,e)=>{const text=(e.clipboardData&&e.clipb
   pasteRecords(table,m,keys,m.map((_,i)=>rowIds[row0+i]||null),grid);};}
 function pasteDialog(table,grid){const fields=pasteFields(table).concat(table==='events'?[{k:'_address',l:'Address'}]:[]);
   const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',type:'type',eventtype:'type',address:table==='events'?'_address':null,eventname:'name',organiser:'organizerId'};
+  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',capacity:'capacity',type:'type',eventtype:'type',address:table==='events'?'_address':null,eventname:'name',organiser:'organizerId'};
   const ta=h('textarea',{rows:12,style:'width:100%;white-space:pre;font-family:monospace','aria-label':'Cells copied from Excel',placeholder:'Paste cells copied from Excel here (Ctrl+V)'});
   const order=grid.vis().filter(c=>fields.some(f=>f.k===c.k));
   const go=async()=>{const m=parseCSV(ta.value.replace(/(\r?\n)+$/,''),'\t').filter(r=>r.some(c=>c.trim()));if(!m.length){alert('Paste some cells first.');return;}
@@ -1083,7 +1093,9 @@ function pasteDialog(table,grid){const fields=pasteFields(table).concat(table===
 const pasteButtons=(table,getGrid)=>[h('button',{class:'rohide',title:'Add many rows at once from cells copied in Excel',onclick:()=>pasteDialog(table,getGrid())},'Paste from Excel…'),
   h('button',{class:'rofix',title:'Copy the rows shown (with headings) so you can paste them into Excel',onclick:()=>copyGrid(getGrid())},'Copy table')];
 
-function evCols(){const cols=EF.map(f=>({...f,render:r=>evEditor(r,f),text:fieldText(f)}));
+// Venue Capacity through A/V Cost come from the Venue (and can be adjusted in Forecasting). They stay in saved data and CSV export.
+const entryFields=()=>{const a=EF.findIndex(f=>f.k==='venueCapacity'),b=EF.findIndex(f=>f.k==='avCost');return EF.filter((f,i)=>(i<a||i>b)&&!['storeSales','vendors','vendorFee'].includes(f.k));};
+function evCols(){const cols=entryFields().map(f=>({...f,render:r=>evEditor(r,f),text:fieldText(f)}));
   cols.splice(cols.findIndex(c=>c.k==='street'),0,{k:'_address',l:'Address',t:'text',w:280,text:r=>addrLine(r),render:addressEditor});
   const pc=v=>v==null?'':Math.round(v)+'%';
   cols.push({k:'_capuse',l:'Capacity Used %',t:'calc',w:100,nv:r=>METRICS.capUse.ev(r)??-1,text:r=>pc(METRICS.capUse.ev(r))});
@@ -1100,6 +1112,7 @@ function addEvent(){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d
   saveRecs('events',[e]);evGrid.pinned.add(e.id);evGrid.renderBody();evGrid.focusRow(e.id);}
 function renderTable(){const v=$('#view-table');
   if(!evGrid){if(!P.get('evAddrCol',false)){P.set('evHidden',[...new Set([...P.get('evHidden',[]),'street','city','postal'])]);P.set('evAddrCol',true);}
+    if(!P.get('evVenueCol',false)){P.set('evHidden',P.get('evHidden',[]).filter(k=>k!=='venueId'));P.set('evVenueCol',true);}
     evGrid=new Grid({paste:gridPaste('events'),barExtra:pasteButtons('events',()=>evGrid),cols:evCols(),rows:()=>viewEvents(true),all:()=>S.tables.events,get:curEvent,hidden:P.get('evHidden',[]),onCols:hd=>P.set('evHidden',hd),
     sort:{k:'date',dir:1},actW:92,empty:'No events in this date range / organizer selection. Use “+ New event…” to create one.',
     barFirst:[h('button',{class:'primary',onclick:()=>openRecordForm('events',null,afterFormSave(evGrid)),title:'Fill in a new event in a pop-up form'},'+ New event…'),h('button',{onclick:addEvent,title:'Add a blank row to the table'},'+ Add row')],
@@ -1164,7 +1177,7 @@ function orgPopup(btn){const box=h('div',{class:'flist',style:'max-height:320px'
 
 /* ---------- calendar ---------- */
 function eventDetails(e){const c=costs(e);const rows=[['Date',e.date+(e.endDate&&e.endDate!==e.date?' → '+e.endDate:'')],['Organizer',orgName(e.organizerId)],['Primary contact',e.primaryContact],
-  ['Secondary contact',e.secondaryContact],['Type',e.type],['Venue',venueName(e.venueId)||e.location||''],['Attending',e.attending],['Tickets available',e.tickets],['Capacity',e.capacity],
+  ['Secondary contact',e.secondaryContact],['Type',e.type],['Venue',venueName(e.venueId)||e.location||''],['Attending',e.attending],['Tickets available',e.tickets],['Max event size',e.capacity],
   ['Total cost',c.total?money(c.total):''],['Ticket price',e.ticketPrice?money(num(e.ticketPrice)):''],['Break-even attendees',peopleNeeded(e,0)??'']].filter(r=>r[1]!==''&&r[1]!=null);
   openModal(e.name||'Untitled event',h('dl',{class:'kv'},rows.map(([k,v])=>[h('dt',{},k),h('dd',{},String(v))])),
     [h('span',{class:'spacer'}),h('button',{onclick:()=>{closeModal();S.fcEvent=e.id;P.set('fcEvent',e.id);setView('forecast');}},'Open in Forecasting'),
@@ -1213,7 +1226,7 @@ const METRICS={
  avgAtt:{l:'Average attendance per event',agg:es=>avgOf(es.filter(e=>hasF(e,'attending')),e=>num(e.attending)),ev:e=>hasF(e,'attending')?num(e.attending):null},
  events:{l:'Number of events',add:1,agg:es=>es.length,ev:()=>null},
  tickets:{l:'Tickets available',add:1,agg:es=>sumBy(es,e=>num(e.tickets)),ev:e=>hasF(e,'tickets')?num(e.tickets):null},
- capacity:{l:'Capacity',add:1,agg:es=>sumBy(es,e=>num(e.capacity)),ev:e=>hasF(e,'capacity')?num(e.capacity):null},
+ capacity:{l:'Max event size',add:1,agg:es=>sumBy(es,e=>num(e.capacity)),ev:e=>hasF(e,'capacity')?num(e.capacity):null},
  capUse:{l:'Capacity used (attending ÷ capacity)',fmt:'pct',agg:es=>{const x=es.filter(e=>capOfEvent(e)>0&&hasF(e,'attending'));const t=sumBy(x,capOfEvent);return t?sumBy(x,e=>num(e.attending))/t*100:null;},ev:e=>capOfEvent(e)>0&&hasF(e,'attending')?num(e.attending)/capOfEvent(e)*100:null},
  fill:{l:'Tickets sold (attending ÷ tickets available)',fmt:'pct',agg:es=>{const x=es.filter(e=>num(e.tickets)>0&&hasF(e,'attending'));const t=sumBy(x,e=>num(e.tickets));return t?sumBy(x,e=>num(e.attending))/t*100:null;},ev:e=>num(e.tickets)>0&&hasF(e,'attending')?num(e.attending)/num(e.tickets)*100:null},
  revenue:{l:'Ticket revenue',fmt:'money',add:1,agg:es=>sumBy(es,revOf),ev:e=>hasNum(e.ticketPrice)?revOf(e):null},
@@ -1436,7 +1449,7 @@ function buildCharts(X){const c=X.cfg,evs=X.evs,ids=X.ids,types=X.types,venues=X
    if(k==='top'){const rows=evRows(EM).sort((a,b)=>b.value-a.value).slice(0,25);add(k,`Event leaderboard — ${EM.l.toLowerCase()}`,1,W=>svgHBars(rows,EF2,W),{legend:orgLeg(),empty:'No events have this measure entered.'});}
    if(k==='profitEv'){const rows=evRows(METRICS.profit).sort((a,b)=>b.value-a.value);const miss=evs.length-rows.length;
      add(k,'Profit / loss per event',1,W=>svgHBars(rows,'money',W),{legend:orgLeg(),notes:[`Profit = attending × ticket price − total cost.${miss?` ${miss} event${miss===1?' has':'s have'} no ticket price or costs entered and ${miss===1?'is':'are'} left out.`:''}`],empty:'No events have a ticket price or costs entered yet.'});}
-   if(k==='capEv'){const rows=evRows(METRICS.capUse).sort((a,b)=>b.value-a.value);add(k,'Capacity used per event (attending ÷ capacity)',1,W=>svgHBars(rows,'pct',W),{legend:orgLeg(),notes:['Uses the event’s Capacity, or the venue capacity if Capacity is blank. Example: 30 attending with 40 capacity = 75%.'],empty:'No events have both attendance and a capacity entered.'});}
+   if(k==='capEv'){const rows=evRows(METRICS.capUse).sort((a,b)=>b.value-a.value);add(k,'Capacity used per event (attending ÷ capacity)',1,W=>svgHBars(rows,'pct',W),{legend:orgLeg(),notes:['Uses the event’s Max Event Size, or the venue capacity if that is blank. Example: 30 attending with 40 capacity = 75%.'],empty:'No events have both attendance and a capacity entered.'});}
    if(k==='fillEv'){const rows=evRows(METRICS.fill).sort((a,b)=>b.value-a.value);add(k,'Tickets sold per event (attending ÷ tickets available)',1,W=>svgHBars(rows,'pct',W),{legend:orgLeg(),empty:'No events have both attendance and tickets entered.'});}
    if(k==='breakeven'){const rows=evs.filter(e=>peopleNeeded(e,0)!=null&&hasF(e,'attending')).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>{const be=peopleNeeded(e,0),a=num(e.attending);
        return {id:e.id,value:a,mark:be,markLabel:'break-even',color:a>=be?orgColor(e.organizerId||'__none'):'#9e9e9e',label:`${e.name||'Untitled'} · ${e.date}`};});
@@ -1509,7 +1522,7 @@ async function svgToPng(svg,w,hh,scale=2){const img=new Image();const url=URL.cr
   try{await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('Could not draw a chart image'));img.src=url;});
     const c=document.createElement('canvas');c.width=Math.round(w*scale);c.height=Math.round(hh*scale);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(scale,scale);x.drawImage(img,0,0,w,hh);
     const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));return new Uint8Array(await blob.arrayBuffer());}finally{URL.revokeObjectURL(url);}}
-const EVENT_EXPORT_COLS=['Date','End Date','Event','Organizer','Type','Venue','Attending','Tickets Available','Capacity','Capacity Used %','Tickets Sold %','Ticket Price','Revenue','Total Cost','Profit'];
+const EVENT_EXPORT_COLS=['Date','End Date','Event','Organizer','Type','Venue','Attending','Tickets Available','Max Event Size','Capacity Used %','Tickets Sold %','Ticket Price','Revenue','Total Cost','Profit'];
 function eventExportRow(e){const r=v=>v==null||!isFinite(v)?'':Math.round(v*100)/100;const cu=METRICS.capUse.ev(e),ts=METRICS.fill.ev(e);
   return [e.date||'',e.endDate||'',e.name||'',orgName(e.organizerId),e.type||'',venueName(e.venueId),hasF(e,'attending')?num(e.attending):'',hasF(e,'tickets')?num(e.tickets):'',capOfEvent(e)||'',
     r(cu),r(ts),hasF(e,'ticketPrice')?num(e.ticketPrice):'',hasNum(e.ticketPrice)?r(revOf(e)):'',costs(e).total?r(costs(e).total):'',hasFin(e)?r(profitOf(e)):''];}
@@ -1666,13 +1679,14 @@ function renderReports(){const v=$('#view-reports');const reps=[...S.tables.repo
 
 /* ---------- planning events ---------- */
 const PLAN_CHARTS=[['pVenueCost','Average total cost by venue',1],['pVenueBE','Fewest attendees needed to break even, by venue',1],['pNeed','Attendees needed vs venue capacity',1],['pPrice','Ticket price needed at projected attendance',1],['pProfit','Profit at projected attendance & ticket price',1],
-  ['pCost','Cost breakdown (venue, tables, chairs)',1],['pSeat','Cost per seat at full capacity',1]];
+  ['pCost','Cost breakdown (venue, tables, chairs, extras, security)',1],['pSeat','Cost per seat at full capacity',1]];
 let planGrid=null,planTimer=null;
 function schedulePlanCharts(){clearTimeout(planTimer);planTimer=setTimeout(()=>{if(S.view==='planning')renderPlanCharts();},250);}
-const priceAt=(r,p)=>{const c=costs(r).total,n=num(r.projected);return c>0&&n>0?revNeeded(c,p)/n:null;};
-const profitAt=r=>{const c=costs(r).total,n=num(r.projected),pr=num(r.ticketPrice);return (c>0||pr>0)&&n>0&&hasNum(r.ticketPrice)?n*pr-c:null;};
+const priceAt=(r,p)=>{const c=costs(r).total,n=num(r.projected);return c>0&&n>0?ticketsNeed(r,c,p)/n:null;};
+const profitAt=r=>{const c=costs(r).total,n=num(r.projected),pr=num(r.ticketPrice);return (c>0||pr>0)&&n>0&&hasNum(r.ticketPrice)?n*pr+otherIncome(r)-c:null;};
 function planCols(){const cols=PF.map(f=>({...f,render:r=>cellEditor('plans',()=>planGrid,r,f),text:fieldText(f)}));
   cols.push({k:'_total',l:'Total Cost',t:'calc',w:110,nv:r=>costs(r).total,text:r=>{const c=costs(r).total;return c?money(c):''}});
+  cols.push({k:'_other',l:'Other Income',t:'calc',w:110,nv:r=>otherIncome(r),text:r=>{const v=otherIncome(r);return v?money(v):''}});
   for(const T of TARGETS)cols.push({k:'_n'+T.k,l:'Need: '+T.l,t:'calc',w:104,nv:r=>peopleNeeded(r,T.p)??0,text:r=>{const n=peopleNeeded(r,T.p);return n==null?'':String(n)},
     render:r=>{const n=peopleNeeded(r,T.p);if(n==null)return '';const cap=capOf(r);return h('span',{class:cap&&n>cap?'over':'',title:cap&&n>cap?`More than venue capacity (${cap})`:'Attendees needed at the ticket price'},n.toLocaleString());}});
   for(const T of TARGETS)cols.push({k:'_p'+T.k,l:`Price @ projected: ${T.l}`,t:'calc',w:120,nv:r=>priceAt(r,T.p)??0,text:r=>{const v=priceAt(r,T.p);return v==null?'':money(v)}});
@@ -1685,7 +1699,7 @@ function addPlan(){const p={id:uid(),name:'',date:''};const only=S.orgSel.filter
 function lockIn(p){if(!p)return;if(!p.date&&!confirm('This plan has no date yet. Lock it in anyway? (You can set the date in the events table.)'))return;
   if(!confirm(`Lock in “${p.name||'this plan'}” as a real event?\n\nIt will be added to the events table (and Forecasting) with this plan’s venue, costs, ticket price and projected attendance. The plan stays here for reference.`))return;
   const o=S.orgMap[p.organizerId];const e={id:uid(),name:p.name||'',organizerId:p.organizerId||'',primaryContact:o?.primaryContact||'',secondaryContact:o?.secondaryContact||'',type:p.type||'',date:p.date||'',venueId:p.venueId||'',
-    venueCost:p.venueCost||'',ticketPrice:p.ticketPrice||'',projected:p.projected||'',capacity:p.venueCapacity||''};
+    venueCost:p.venueCost||'',ticketPrice:p.ticketPrice||'',projected:p.projected||'',storeSales:p.storeSales||'',vendors:p.vendors||'',vendorFee:p.vendorFee||'',capacity:p.venueCapacity||''};
   for(const k of [...VENUE_KEYS,...USE_KEYS])e[k]=p[k]||'';e.endDate=autoEnd(e);{const a0=orgAddrs(o)[0];if(a0){e.street=a0.street||'';e.city=a0.city||'';e.postal=a0.postal||'';}}
   saveRecs('events',[e]);saveRecs('plans',[{...p,lockedEventId:e.id,notes:((p.notes||'')+(p.notes?' · ':'')+'Locked in '+today()).trim()}]);
   S.fcEvent=e.id;P.set('fcEvent',e.id);if(confirm('Locked in. Open it in Forecasting now?'))setView('forecast');else{planGrid.renderBody();schedulePlanCharts();}}
@@ -1720,26 +1734,26 @@ function renderPlanCharts(){const box=$('#planCharts');if(!box||!planGrid)return
   if(on('pNeed')){const series=[...TARGETS.map((T,i)=>({name:T.l,color:tc[i],values:plans.map(p=>peopleNeeded(p,T.p))})),{name:'Venue capacity',color:'#9e9e9e',values:plans.map(p=>capOf(p)||null)}];
     put('Attendees needed vs venue capacity',W=>any(series)?svgColumns(labs,series,null,W):null,h('div',{},tLegend([{label:'Venue capacity',color:'#9e9e9e'}]),h('p',{class:'note'},'Needs a ticket price and costs. If a bar is taller than the grey capacity bar, that target can’t be reached at that venue.')),1);}
   if(on('pPrice')){const series=TARGETS.map((T,i)=>({name:T.l,color:tc[i],values:plans.map(p=>priceAt(p,T.p))}));
-    put('Ticket price needed at projected attendance',W=>any(series)?svgColumns(labs,series,'money',W):null,h('div',{},tLegend(),h('p',{class:'note'},'Needs costs and a projected attendance.')),1);}
+    put('Ticket price needed at projected attendance',W=>any(series)?svgColumns(labs,series,'money',W):null,h('div',{},tLegend(),h('p',{class:'note'},'Needs costs and a projected attendance. Store sales and vendor fees are taken off first.')),1);}
   if(on('pProfit')){const rows=plans.map(p=>({p,v:profitAt(p)})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).map((x,i)=>({label:lab(x.p),value:x.v,color:x.v<0?'#9e9e9e':pal(i)}));
-    put('Profit at projected attendance × ticket price',W=>svgHBars(rows,'money',W),h('p',{class:'note'},'Grey = loss. Needs a ticket price and projected attendance.'),0,'Enter a ticket price and projected attendance on a plan.');}
-  if(on('pCost')){const series=[['Venue',p=>costs(p).venue],['Tables',p=>costs(p).tables],['Chairs',p=>costs(p).chairs],['Modular space',p=>costs(p).modular],['Internet',p=>costs(p).internet],['A/V',p=>costs(p).av]].map(([n,f],i)=>({name:n,color:pal(i+4),values:plans.map(p=>f(p)||null)}));
+    put('Profit at projected attendance × ticket price',W=>svgHBars(rows,'money',W),h('p',{class:'note'},'Includes projected store sales and vendor fees. Grey = loss. Needs a ticket price and projected attendance.'),0,'Enter a ticket price and projected attendance on a plan.');}
+  if(on('pCost')){const series=[['Venue',p=>costs(p).venue],['Tables',p=>costs(p).tables],['Chairs',p=>costs(p).chairs],['Modular space',p=>costs(p).modular],['Internet',p=>costs(p).internet],['A/V',p=>costs(p).av],['Security',p=>costs(p).security]].map(([n,f],i)=>({name:n,color:pal(i+4),values:plans.map(p=>f(p)||null)}));
     put('Cost breakdown',W=>any(series)?svgColumns(labs,series,'money',W):null,legendFor(series.map(s=>({label:s.name,color:s.color}))),0);}
   if(on('pSeat')){const vals=plans.map(p=>{const c=costs(p).total,cap=capOf(p);return c>0&&cap>0?c/cap:null;});
-    put('Cost per seat at full capacity',W=>vals.some(v=>v!=null)?svgColumns(labs,[{name:'Cost per seat',values:vals,colors:plans.map((p,i)=>pal(i))}],'money',W):null,h('p',{class:'note'},'Total cost ÷ venue capacity — the lowest ticket price that could break even if the venue sold out.'),0);}
+    put('Cost per seat at full capacity',W=>vals.some(v=>v!=null)?svgColumns(labs,[{name:'Cost per seat',values:vals,colors:plans.map((p,i)=>pal(i))}],'money',W):null,h('p',{class:'note'},'Total cost ÷ venue capacity — the lowest ticket price that could break even if the venue sold out, before any store sales or vendor fees.'),0);}
   const pvs=[...new Set(plans.map(pvk))].filter(x=>x!=='__none');const pvlab=x=>venueName(x);const pOf=x=>plans.filter(p=>pvk(p)===x);
   if(on('pVenueCost')){const vals=pvs.map(x=>avgOf(pOf(x).filter(p=>costs(p).total>0),p=>costs(p).total));
-    put('Average total cost by venue',W=>vals.some(v=>v!=null)?svgColumns(pvs.map(pvlab),[{name:'Average total cost',values:vals,colors:pvs.map(venueColor)}],'money',W):null,h('p',{class:'note'},'Average of the plans at each venue (venue + tables + chairs).'),0,'Pick venues with costs on your plans.');}
+    put('Average total cost by venue',W=>vals.some(v=>v!=null)?svgColumns(pvs.map(pvlab),[{name:'Average total cost',values:vals,colors:pvs.map(venueColor)}],'money',W):null,h('p',{class:'note'},'Average total cost of the plans at each venue.'),0,'Pick venues with costs on your plans.');}
   if(on('pVenueBE')){const vals=pvs.map(x=>{const n=pOf(x).map(p=>peopleNeeded(p,0)).filter(v=>v!=null);return n.length?Math.min(...n):null;});
     put('Fewest attendees needed to break even, by venue',W=>vals.some(v=>v!=null)?svgColumns(pvs.map(pvlab),[{name:'Break-even attendees',values:vals,colors:pvs.map(venueColor)}],null,W):null,h('p',{class:'note'},'Best (lowest) break-even across the plans at each venue. Needs costs and a ticket price.'),0,'Plans need costs and a ticket price.');}
   if(!S.planCharts.length)cards.append(h('div',{class:'emptybox',style:'grid-column:1/-1'},'All planning charts are hidden. Use “Charts ▾” to pick some.'));
   box.replaceChildren(ctl,...(vchips?[h('div',{class:'chips'},vchips)]:[]),cards);draws.forEach(f=>f());}
 
 /* ---------- forecasting ---------- */
-const FC_FIELDS=[['Venue','venueId','venue'],['Venue capacity','venueCapacity','num'],['Required venue rental days','rentalDays','num'],['Venue cost per day','costPerDay','money'],
+const FC_FIELDS=[['Venue','venueId','venue'],['Venue capacity','venueCapacity','num'],['Required venue rental days','rentalDays','num'],['Venue cost per day','costPerDay','money'],['Security daily rate (× event days)','securityRate','money'],
   ['Flat cost of venue (used if days × rate is blank)','venueCost','money'],null,['Table rentals?','tableRental','yn'],['Table rental cost','tableRentalCost','money'],['Table purchase cost','tablePurchaseCost','money'],
   ['Chair rentals?','chairRental','yn'],['Chair rental cost','chairRentalCost','money'],['Chair purchase cost','chairPurchaseCost','money'],null,['Modular space offered?','modular','yn'],['Modular extra capacity','modularCapacity','num'],['Modular extra cost','modularCost','money'],['Use modular space?','useModular','yn'],
-  ['Internet charged separately?','internet','yn'],['Internet cost','internetCost','money'],['Add internet?','useInternet','yn'],['A/V charged separately?','av','yn'],['A/V cost','avCost','money'],['Add A/V?','useAV','yn'],null,['Ticket price','ticketPrice','money'],['Projected attendance','projected','num']];
+  ['Internet charged separately?','internet','yn'],['Internet cost','internetCost','money'],['Add internet?','useInternet','yn'],['A/V charged separately?','av','yn'],['A/V cost','avCost','money'],['Add A/V?','useAV','yn'],null,['Ticket price','ticketPrice','money'],['Projected attendance','projected','num'],null,['Projected store sales','storeSales','money'],['Number of vendors','vendors','num'],['What each vendor pays for a spot','vendorFee','money']];
 function renderForecast(){const v=$('#view-forecast');const t0=today();const evs=viewEvents(true).filter(e=>S.fcPast||!e.date||(e.endDate||e.date)>=t0).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   if(!evs.find(e=>e.id===S.fcEvent))S.fcEvent=evs[0]?.id||'';const e0=curEvent(S.fcEvent);
   const head=h('div',{class:'fc-head'},h('label',{},'Event ',h('select',{value:S.fcEvent,onchange:e=>{S.fcEvent=e.target.value;P.set('fcEvent',S.fcEvent);renderForecast();}},
@@ -1751,7 +1765,7 @@ function renderForecast(){const v=$('#view-forecast');const t0=today();const evs
       h('button',{'aria-pressed':S.basis==='revenue',title:'10% profit = profit is 10% of revenue',onclick:()=>{S.basis='revenue';P.set('basis','revenue');renderForecast();}},'Revenue (margin)')));
   if(!e0){v.replaceChildren(head,h('div',{class:'emptybox'},S.fcPast?'No events in this date range / organizer selection.':'No upcoming events in this date range / organizer selection. Lock in a plan from Planning, add one with “+ New event…”, or tick “Include past events”.'));return;}
   const draft={...e0};const res=h('div');
-  const form=h('div',{class:'fc-form'});let hi=0;const heads=['Venue','Tables & chairs','Modular space, Internet & A/V','Tickets'];form.append(h('h4',{},heads[hi++]));
+  const form=h('div',{class:'fc-form'});let hi=0;const heads=['Venue','Tables & chairs','Modular space, Internet & A/V','Tickets','Other income'];form.append(h('h4',{},heads[hi++]));
   for(const f of FC_FIELDS){if(!f){form.append(h('h4',{},heads[hi++]));continue;}const [l,k,t]=f;
     const key='fc|'+e0.id+'|'+k;const save=val=>{if(!canEdit())return;const cur=curEvent(e0.id);if(!cur)return;val=val.trim();if((cur[k]||'')===val)return;saveRecs('events',[{...cur,[k]:val}]);};
     const on={'aria-label':l,value:draft[k]||'',oninput:e=>{const el=e.target;draft[k]=el.value;drawRes();debounceSave(key,()=>save(el.value));},onchange:e=>{cancelSave(key);save(e.target.value);}};
@@ -1761,20 +1775,22 @@ function renderForecast(){const v=$('#view-forecast');const t0=today();const evs
     form.append(h('label',{},l),inp);}
   function drawRes(){const c=costs(draft),price=num(draft.ticketPrice),proj=num(draft.projected),cap=capOf(draft);
     const tiles=h('div',{class:'tiles'},TARGETS.map(T=>{const n=peopleNeeded(draft,T.p);return h('div',{class:'tile'},h('div',{class:'l'},T.l),h('div',{class:'v'+(cap&&n>cap?' over':'')},n==null?'—':n.toLocaleString()),
-      h('div',{class:'s'},n==null?(c.total>0?'enter a ticket price':'enter costs'):`attendees at ${money(price)}`+(cap&&n>cap?` · over capacity (${cap})`:'')));}));
+      h('div',{class:'s'},n==null?(c.total>0?'enter a ticket price':'enter costs'):n===0?'covered by other income':`attendees at ${money(price)}`+(cap&&n>cap?` · over capacity (${cap})`:'')));}));
     const ct=h('table',{class:'res'},h('tr',{},h('th',{},'Cost'),h('th',{},'Amount')),
       h('tr',{},h('td',{},c.venueCalc?`Venue (${c.days} day${c.days===1?'':'s'} × ${money(c.rate)})`:'Venue (flat cost)'),h('td',{},money(c.venue))),
       h('tr',{},h('td',{},`Tables (${draft.tableRental==='Yes'?'rental':draft.tableRental==='No'?'purchase':hasNum(draft.tableRentalCost)?'rental':'purchase'})`),h('td',{},money(c.tables))),
       h('tr',{},h('td',{},`Chairs (${draft.chairRental==='Yes'?'rental':draft.chairRental==='No'?'purchase':hasNum(draft.chairRentalCost)?'rental':'purchase'})`),h('td',{},money(c.chairs))),
       ...(draft.useModular==='Yes'?[h('tr',{},h('td',{},'Modular space (+'+num(draft.modularCapacity)+' capacity)'),h('td',{},money(c.modular)))]:[]),...(draft.useInternet==='Yes'?[h('tr',{},h('td',{},'Internet'),h('td',{},money(c.internet)))]:[]),...(draft.useAV==='Yes'?[h('tr',{},h('td',{},'A/V'),h('td',{},money(c.av)))]:[]),
+      ...(c.security?[h('tr',{},h('td',{},`Security (${c.secDays} day${c.secDays===1?'':'s'} × ${money(c.secRate)})`),h('td',{},money(c.security)))]:[]),
       h('tr',{class:'tot'},h('td',{},'Total cost'),h('td',{},money(c.total))));
     const tt=h('table',{class:'res'},h('tr',{},h('th',{},'Target'),h('th',{},'Revenue needed'),h('th',{},'Profit'),h('th',{},price>0?`Attendees needed at ${money(price)}`:'Attendees needed'),
         h('th',{},proj>0?`Ticket price needed for ${proj.toLocaleString()} attendees`:'Ticket price needed (enter projected attendance)')),
       TARGETS.map(T=>{const rev=revNeeded(c.total,T.p),n=peopleNeeded(draft,T.p);return h('tr',{},h('td',{},T.l),h('td',{},c.total>0?money(rev):'—'),h('td',{},c.total>0?money(rev-c.total):'—'),
-        h('td',{class:cap&&n>cap?'over':''},n==null?'—':n.toLocaleString()+(cap&&n>cap?' (over capacity)':'')),h('td',{},c.total>0&&proj>0?money(rev/proj):'—'));}));
+        h('td',{class:cap&&n>cap?'over':''},n==null?'—':n.toLocaleString()+(cap&&n>cap?' (over capacity)':'')),h('td',{},c.total>0&&proj>0?money(ticketsNeed(draft,c.total,T.p)/proj):'—'));}));
     const notes=[h('p',{class:'note'},S.basis==='revenue'?'Profit % is a margin on revenue: 10% profit means profit is 10% of ticket revenue.':'Profit % is a markup on total cost: 10% profit means revenue = total cost × 1.10.'),
-      h('p',{class:'note'},'Attendee counts are rounded up to the next whole person. Capacity check uses Venue Capacity, or Capacity if that is blank.'),
-      proj>0&&price>0?h('p',{class:'note'},`At ${money(price)} × ${proj.toLocaleString()} projected attendees, revenue is ${money(price*proj)} and profit is ${money(price*proj-c.total)}.`):null];
+      h('p',{class:'note'},'Attendee counts are rounded up to the next whole person. Capacity check uses Venue Capacity, or Max Event Size if that is blank.'),
+      otherIncome(draft)>0?h('p',{class:'note'},`Other income of ${money(otherIncome(draft))} (store sales ${money(num(draft.storeSales))} + vendors ${money(num(draft.vendors)*num(draft.vendorFee))}) counts towards “Revenue needed”, so tickets only have to cover the rest.`):null,
+      proj>0&&price>0?h('p',{class:'note'},`At ${money(price)} × ${proj.toLocaleString()} projected attendees, ticket revenue is ${money(price*proj)} and profit is ${money(price*proj+otherIncome(draft)-c.total)}${otherIncome(draft)>0?' including other income':''}.`):null];
     res.replaceChildren(tiles,ct,tt,...notes.filter(Boolean));}
   drawRes();v.replaceChildren(head,h('div',{class:'fc'},form,res));}
 
@@ -1812,7 +1828,7 @@ function parseCSV(t,D=','){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',
 function normDate(s){s=(s||'').trim();if(!s)return '';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const d=new Date(s);return isNaN(d)?s:iso(d);}
 async function importCSV(kind,text){const rows=parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));if(rows.length<2){alert('That file has no data rows.');return;}
   const fields=KINDS[kind].f();const norm=s=>s.trim().toLowerCase().replace(/[^a-z0-9]/g,'');const isEv=kind==='events'||kind==='plans';
-  const alias={address:'street',streetaddress:'street',town:'city',postalcode:'postal',zip:'postal',eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
+  const alias={address:'street',streetaddress:'street',town:'city',postalcode:'postal',zip:'postal',eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',capacity:'capacity',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
   const map={};rows[0].forEach((hd,i)=>{const n=norm(hd);if(n==='id'){map[i]='id';return;}const f=fields.find(f=>norm(f.l)===n||norm(f.k)===n);const k=f?f.k:alias[n];if(k&&fields.some(f=>f.k===k)&&!Object.values(map).includes(k))map[i]=k;});
   if(!Object.values(map).some(k=>k!=='id')){alert('None of the column headers matched. Export a file first to see the expected headers.');return;}
   const existing=S.tables[kind];const out=[],newOrgs=[],newVenues=[];let upd=0;
@@ -2089,13 +2105,13 @@ function renderHome(){const v=$('#view-home');
 const HELP=[
  ['start','Getting started',['Use the tabs across the top to move between sections. The date range, organizer picker and buttons below the tabs apply to every section: what you see is limited to the date range and organizers chosen there.','Every table works like Excel: click a column’s ▾ to filter or sort, click a cell to edit it, and use the search box to find rows.','If a bar appears saying events are hidden, they fall outside the date range. Use “Widen range to include them” or “Show all dates”.']],
  ['access','Signing in and access levels',['Sign in with Google or with an email and password. New accounts wait for an Admin to approve them.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people and set their access in Settings › Security.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you.']],
- ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills those in.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
- ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Address: type it as Street, City, Postal code. In the form you can use an organizer’s saved address or a different one; a different address is saved to the organizer for next time. “Find address” searches OpenStreetMap and fills it in; “Google Maps” opens it in a new tab. The separate Street Address, City and Postal Code columns can be shown with Columns ▾.','Venue: choosing a venue copies its details into the event; you can still adjust them. Tick Use Modular Space / Add Internet / Add A/V to include those extras in the cost.']],
+ ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills those in.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
+ ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Address: type it as Street, City, Postal code. In the form you can use an organizer’s saved address or a different one; a different address is saved to the organizer for next time. “Find address” searches OpenStreetMap and fills it in; “Google Maps” opens it in a new tab. The separate Street Address, City and Postal Code columns can be shown with Columns ▾.','Venue: pick from the list you keep under Venues…. Its capacity and costs are copied into the event, and Max Event Size is filled in from the venue capacity if it is blank. The venue’s detailed costs are not shown here; to adjust them for one event, use Forecasting (tick “Include past events” for finished ones).']],
  ['calendar','Calendar',['Shows month calendars for the date range. It opens on the current month with today outlined; the Today button jumps back to it (and widens the range if today is outside it).','Click an event chip for its details. Colours are per organizer.']],
  ['map','Map',['Events appear at the city of their address. Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “Event’s city” or “Custom pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','Events whose city isn’t in Places are listed under “Not on the map”. Add the city in Places…']],
  ['charts','Charts and saved Views',['Pick a Measure, choose which charts to show, and filter by organizer, event type and venue with the chips. + Custom chart… builds your own.','Save view…: stores the current date range, organizers, event types, venues, measure and chosen charts under a name. Choose Private (only you) or Public (everyone signed in).','Views ▾: opens any public view and your own private views. You can delete views you created (Admins can also delete public ones). Once an Admin has published the current database rules, View Only people can save private views too.']],
- ['planning','Planning',['Use Planning to test an idea: pick a venue, ticket price and projected attendance and see cost, cost per seat and break-even attendance. Charts below compare plans.','Lock in turns a plan into a real event.']],
- ['forecast','Forecasting',['Pick a future event. The venue costs fill in; adjust anything. The page shows attendees needed to break even and for 10%, 25% and 50% profit, and the ticket price needed for your projected attendance.','Choose whether profit % is measured on total cost (markup) or on revenue (margin).']],
+ ['planning','Planning',['Use Planning to test an idea: pick a venue, ticket price and projected attendance and see cost, cost per seat and break-even attendance. Charts below compare plans.','Other income: enter Projected Store Sales (money made selling things at the event), the number of Vendors, and what each vendor pays for a spot. Together they are taken off what ticket sales need to bring in, and are added to projected profit. If they cover a target on their own, the attendees needed show 0.','Lock in turns a plan into a real event.']],
+ ['forecast','Forecasting',['Pick a future event. The venue costs fill in; adjust anything. The page shows attendees needed to break even and for 10%, 25% and 50% profit, and the ticket price needed for your projected attendance. Costs include security (the venue’s daily rate × the number of days the event runs), and store sales and vendor fees count towards each target. The Charts section shows ticket revenue only.','Choose whether profit % is measured on total cost (markup) or on revenue (margin).']],
  ['reports','Reports and exports',['Reports saves a named layout that you can export to PDF, Word, Excel or CSV.','Import CSV / Export CSV move data in and out. Full backup (.json) saves everything; keep backups private and don’t put them on GitHub.']],
  ['display','Display modes',['Light, Dark, Colour-blind and High contrast modes are in the selector at the top right and in Settings › Display. The choice is saved on your device.']],
  ['log','Change log (Admins)',['Settings › Change log lists who changed what and when (add, edit, delete, access changes) to help troubleshoot. “Export .txt” saves it as a text file.','When the log reaches 500 KB, Admins are prompted to download it and then it is cleared, or to clear it without downloading. At 750 KB it is cleared automatically.','About once a month, an Admin who signs in is reminded to make a full backup (Import / Export › Full backup).']],
