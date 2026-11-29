@@ -8,7 +8,7 @@
 if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\]|0\.0\.0\.0|.*\.localhost)/.test(location.hostname))location.replace('https:'+location.href.slice(5));
 try{if(window.top!==window.self)window.top.location=window.self.location;}catch(e){}
 </script>
-<title>40K Event Planner</title>
+<title>TabletopAssemble</title>
 <style>
 :root{--bg:#fff;--fg:#111;--muted:#5f5f5f;--panel:#f4f4f4;--panel2:#e8e8e8;--line:#cfcfcf;--accent:#c8102e;--accent-fg:#fff;--head:#111;--head-fg:#fff;--input:#fff;--hover:#fbe9eb;--focus:#c8102e;--bw:1px;--warn:#c8102e;--ok:#2a7a2a}
 [data-theme=dark]{--bg:#0d0d0d;--fg:#eee;--muted:#a0a0a0;--panel:#171717;--panel2:#222;--line:#363636;--accent:#e3263c;--accent-fg:#fff;--head:#000;--head-fg:#fff;--input:#121212;--hover:#2a1216;--focus:#ff4b60;--warn:#ff5a6e;--ok:#5fc25f}
@@ -224,7 +224,7 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
     <button data-view="home" role="tab">Home</button>
     <button data-view="table" role="tab">Event Entry</button>
     <button data-view="calendar" role="tab">Calendar</button>
-    <button data-view="map" role="tab">Map</button>
+    <button data-view="map" role="tab">Map of Events</button>
     <button data-view="charts" role="tab">Charts</button>
     <button data-view="planning" role="tab">Planning</button>
     <button data-view="forecast" role="tab">Forecasting</button>
@@ -260,9 +260,11 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
   </select>
   <span class="sep"></span>
   <button id="orgBtn" class="popbtn" title="Pick one or more organizers to compare in every view">All organizers ▾</button>
+  <button id="sysBtn" class="popbtn" title="Show only the game systems you pick, in every view">All game systems ▾</button>
   <span class="spacer"></span>
   <button id="btnOrgs">Organizers…</button>
   <button id="btnTypes">Event Types…</button>
+  <button id="btnSystems">Game Systems…</button>
   <button id="btnVenues">Venues…</button>
   <button id="btnPlaces">Places…</button>
   <button id="btnImport" class="popbtn">Import CSV ▾</button>
@@ -323,6 +325,7 @@ const EF=[
  {k:'name',l:'Event Name',t:'text',w:210},
  {k:'venueId',l:'Venue',t:'venue',w:180,mgr:'venues'},
  {k:'type',l:'Type of Event',t:'type',w:165,mgr:'types'},
+ {k:'system',l:'Game System',t:'system',w:175,mgr:'systems'},
  {k:'street',l:'Street Address',t:'text',w:190},
  {k:'city',l:'City',t:'city',w:140},
  {k:'postal',l:'Postal Code',t:'text',w:100},
@@ -347,14 +350,14 @@ const EF=[
 ];
 const OF=[
  {k:'name',l:'Organizer',w:190},{k:'primaryContact',l:'Primary Contact',w:170},{k:'primaryEmail',l:'Primary Email',w:200},{k:'primaryPhone',l:'Primary Phone',w:130},
- {k:'secondaryContact',l:'Secondary Contact',w:170},{k:'secondaryEmail',l:'Secondary Email',w:200},{k:'secondaryPhone',l:'Secondary Phone',w:130},{k:'addresses',l:'Addresses',t:'addr',w:300},{k:'color',l:'Chart Colour',w:110,t:'color'},{k:'notes',l:'Notes',w:240}];
+ {k:'secondaryContact',l:'Secondary Contact',w:170},{k:'secondaryEmail',l:'Secondary Email',w:200},{k:'secondaryPhone',l:'Secondary Phone',w:130},{k:'team',l:'Team Members',w:260},{k:'addresses',l:'Addresses',t:'addr',w:300},{k:'color',l:'Chart Colour',w:110,t:'color'},{k:'notes',l:'Notes',w:240}];
 const VF=[{k:'name',l:'Venue',w:200},{k:'address',l:'Address',w:200},{k:'venueCapacity',l:'Venue Capacity',t:'num',w:100},{k:'rentalDays',l:'Required Rental Days',t:'num',w:110},{k:'costPerDay',l:'Cost per Day',t:'money',w:110},{k:'securityRate',l:'Security Daily Rate',t:'money',w:115},
  {k:'tableRental',l:'Table Rentals',t:'yn',w:90},{k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:115},{k:'tablePurchaseCost',l:'Table Purchase Cost',t:'money',w:125},
  {k:'chairRental',l:'Chair Rentals',t:'yn',w:90},{k:'chairRentalCost',l:'Chair Rental Cost',t:'money',w:115},{k:'chairPurchaseCost',l:'Chair Purchase Cost',t:'money',w:125},
  ...xf(0),
  {k:'notes',l:'Notes',w:200}];
 const VENUE_KEYS=['venueCapacity','rentalDays','costPerDay','securityRate','tableRental','tableRentalCost','tablePurchaseCost','chairRental','chairRentalCost','chairPurchaseCost',...XK];
-const PF=[{k:'name',l:'Plan / Event Name',t:'text',w:210},{k:'organizerId',l:'Organizer',t:'org',w:160,mgr:'orgs'},{k:'type',l:'Type of Event',t:'type',w:150,mgr:'types'},
+const PF=[{k:'name',l:'Plan / Event Name',t:'text',w:210},{k:'organizerId',l:'Organizer',t:'org',w:160,mgr:'orgs'},{k:'type',l:'Type of Event',t:'type',w:150,mgr:'types'},{k:'system',l:'Game System',t:'system',w:160,mgr:'systems'},
  {k:'date',l:'Tentative Date',t:'date',w:132},{k:'venueId',l:'Venue',t:'venue',w:180,mgr:'venues'},
  {k:'venueCapacity',l:'Venue Capacity',t:'num',w:92},{k:'rentalDays',l:'Rental Days',t:'num',w:84},{k:'costPerDay',l:'Venue Cost / Day',t:'money',w:110},{k:'securityRate',l:'Security Daily Rate',t:'money',w:115},
  {k:'venueCost',l:'Flat Venue Cost',t:'money',w:110},{k:'tableRental',l:'Table Rentals',t:'yn',w:84},{k:'tableRentalCost',l:'Table Rental Cost',t:'money',w:110},
@@ -362,6 +365,7 @@ const PF=[{k:'name',l:'Plan / Event Name',t:'text',w:210},{k:'organizerId',l:'Or
  {k:'chairPurchaseCost',l:'Chair Purchase Cost',t:'money',w:115},...xf(0),...usef(0),{k:'ticketPrice',l:'Ticket Price',t:'money',w:100},{k:'projected',l:'Projected Attendance',t:'num',w:100},
  {k:'storeSales',l:'Projected Store Sales',t:'money',w:130},{k:'vendors',l:'Vendors',t:'num',w:90},{k:'vendorFee',l:'Vendor Spot Fee (each)',t:'money',w:140},
  {k:'notes',l:'Notes',t:'text',w:220}];
+const SF=[{k:'name',l:'Game System',w:320},{k:'notes',l:'Notes',w:320}];
 const TF=[{k:'name',l:'Event Type',w:320},{k:'days',l:'Days',w:110,t:'num'}];
 const TARGETS=[{k:'be',l:'Break-even',p:0},{k:'p10',l:'10% profit',p:.10},{k:'p25',l:'25% profit',p:.25},{k:'p50',l:'50% profit',p:.50}];
 
@@ -374,7 +378,7 @@ function autoEnd(r){return r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)?isoAdd(r.d
 /* ---------- state ---------- */
 const S={tables:{events:[],organizers:[],types:[],venues:[],plans:[],reports:[],charts:[],places:[],views:[],changelog:[]},orgMap:{},venueMap:{},user:'',dataDir:'',stamp:'',
   view:'home',from:P.get('from',null),to:P.get('to',null),orgSel:P.get('orgSel',[]),
-  metric:P.get('metric','attending'),pieBy:P.get('pieBy','organizer'),charts:P.get('charts2',null),typeSel:P.get('typeSel',[]),venueSel:P.get('venueSel',[]),planVenueSel:P.get('planVenueSel',[]),
+  metric:P.get('metric','attending'),pieBy:P.get('pieBy','organizer'),charts:P.get('charts2',null),typeSel:P.get('typeSel',[]),sysSel:P.get('sysSel',[]),venueSel:P.get('venueSel',[]),planVenueSel:P.get('planVenueSel',[]),
   popMode:P.get('popMode','city'),mapRef:P.get('mapRef',true),mapTiles:P.get('mapTiles',true),mapQ:'',mapSel:'',mapView:null,poolLocal:{},basis:P.get('basis','cost'),lineMode:P.get('lineMode','event'),fcEvent:P.get('fcEvent',''),fcPast:P.get('fcPast',false),planCharts:P.get('planCharts',null)};
 if(S.from===null&&S.to===null){const y=new Date().getFullYear();S.from=`${y}-01-01`;S.to=`${y}-12-31`;}
 let pending=false,lastSync=null,online=true,saveErr='';
@@ -397,6 +401,10 @@ function indexOrgs(){S._pl=null;S.venueMap={};for(const v of S.tables.venues)S.v
 const orgList=()=>[...S.tables.organizers].sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}));
 const orgName=id=>id?(S.orgMap[id]?.name||'(removed organizer)'):'';
 const typeList=()=>[...S.tables.types].map(t=>t.name).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+// Game systems: the saved list, plus any name already typed or imported on an event or plan.
+const systemList=()=>[...new Set([...(S.tables.systems||[]).map(x=>x.name),...(S.tables.events||[]).map(e=>e.system),...(S.tables.plans||[]).map(p=>p.system)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+// An organizer's people: the two contacts plus any extra names under Team Members.
+const orgPeople=o=>o?[...new Set([o.primaryContact,o.secondaryContact,...String(o.team||'').split(/[,;\n]/)].map(x=>String(x||'').trim()).filter(Boolean))]:[];
 /* ---------- storage backends: local EXE helper, or OneDrive via Microsoft Graph (web) ---------- */
 // Web version settings. clientId = the Application (client) ID from the Azure app registration.
 // folderLink = a OneDrive share link to the "40K Events Tracker" folder (optional for the folder's owner).
@@ -490,7 +498,7 @@ const FBV='10.12.2';
 // Web address of the email script (notify/Code.gs, deployed as a Google Apps Script web app). Blank = no account-request emails are sent.
 const NOTIFY_URL='';
 const fbConfig=()=>FIREBASE_CONFIG||P.get('fbConfig',null);
-const FB_TABLES=['events','organizers','types','venues','plans','reports','charts','places','views','changelog'];
+const FB_TABLES=['events','organizers','types','systems','venues','plans','reports','charts','places','views','changelog'];
 const FB={ver:0,tables:{},pend:{},seen:{},err:null,user:null,email:''};
 const fbErrMsg=e=>{const c=e&&e.code||'';if(/permission-denied/.test(c))return canEdit()?'This account doesn’t have permission for that.':'Your access is View Only, so changes can’t be saved.';if(/unavailable/.test(c))return 'Can’t reach the database right now (offline?).';return (e&&e.message)||String(e);};
 async function fbLoad(){const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
@@ -615,7 +623,7 @@ function fbGate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',
       request:[h('button',{onclick:fbSignOut},'Use a different account'),reqBtn],
       denied:[h('button',{onclick:fbSignOut},'Use a different account'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')],
       error:[h('button',{onclick:fbSignOut},'Sign out'),h('button',{class:'primary',onclick:()=>location.reload()},'Try again')]}[kind];}
-  g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'40K Event Planner')),h('div',{class:'modal-b',style:'display:block'},body),
+  g.replaceChildren(h('div',{class:'modal',role:'dialog',style:'width:min(460px,100%)'},h('div',{class:'modal-h'},h('h2',{},'TabletopAssemble')),h('div',{class:'modal-b',style:'display:block'},body),
     btns.length?h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns):null));
   setTimeout(()=>{const f=g.querySelector('input[type=email]');if(f){(f.value?g.querySelector('input[type=password]')||f:f).focus();}},30);}
 // Works out this person's tier. Online: asks the database (the database rules enforce the same tiers). Offline: last known tier on this device.
@@ -752,7 +760,7 @@ function gate(kind,msg){const g=$('#gate')||document.body.appendChild(h('div',{i
     signin:[h('button',{class:'primary',onclick:()=>Auth.login()},'Sign in with Microsoft')],
     folder:[h('button',{onclick:()=>Auth.signOut()},'Use a different account'),h('button',{class:'primary',onclick:()=>{P.set('folderLink',fl.value.trim());P.set('webLoc',null);location.reload();}},'Try again')],
     error:[h('button',{class:'primary',onclick:()=>Auth.login()},'Sign in again')]}[kind];
-  g.replaceChildren(h('div',{class:'modal',role:'dialog'},h('div',{class:'modal-h'},h('h2',{},'40K Event Planner')),h('div',{class:'modal-b',style:'display:block'},body),h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns)));}
+  g.replaceChildren(h('div',{class:'modal',role:'dialog'},h('div',{class:'modal-h'},h('h2',{},'TabletopAssemble')),h('div',{class:'modal-b',style:'display:block'},body),h('div',{class:'modal-f'},h('span',{class:'spacer'}),btns)));}
 async function webStart(){if(!clientId()){gate('setup');return false;}
   try{await Auth.handleRedirect();}catch(e){gate('error',e.message);return false;}
   let ok=false;try{ok=!!(await Auth.access());}catch(e){}
@@ -762,11 +770,11 @@ async function webStart(){if(!clientId()){gate('setup');return false;}
   catch(e){if(e.auth){gate('signin');return false;}gate('error',e.message);return false;}
   try{await locateFolder();}catch(e){gate('folder',e.status===404||e.status===403?'The “40K Events Tracker” folder was not found for this account, or it has not been shared with you.':e.message);return false;}
   $('#gate')?.remove();
-  $('.toolbar').append(h('button',{title:`Signed in as ${GB.name}`,onclick:()=>{if(confirm('Sign out of the 40K Event Planner?'))Auth.signOut();}},'Sign out'));
+  $('.toolbar').append(h('button',{title:`Signed in as ${GB.name}`,onclick:()=>{if(confirm('Sign out of the TabletopAssemble?'))Auth.signOut();}},'Sign out'));
   return true;}
 
 async function load(){const d=await BE.data();
-  S.user=d.user;S.dataDir=d.dataDir;S.stamp=d.stamp;S.diskTs={};S._pl=null;for(const t of ['events','organizers','types','venues','plans','reports','charts','places','views','changelog']){S.tables[t]=d.tables[t]||[];const m=S.diskTs[t]={};for(const r of S.tables[t])m[r.id]=r._updated||'';}
+  S.user=d.user;S.dataDir=d.dataDir;S.stamp=d.stamp;S.diskTs={};S._pl=null;for(const t of ['events','organizers','types','systems','venues','plans','reports','charts','places','views','changelog']){S.tables[t]=d.tables[t]||[];const m=S.diskTs[t]={};for(const r of S.tables[t])m[r.id]=r._updated||'';}
   for(const [t,rows] of Object.entries(d.tables||{}))if(!S.diskTs[t]){const m=S.diskTs[t]={};for(const r of rows)m[r.id]=r._updated||'';}
   indexOrgs();lastSync=new Date();online=true;
   migrateVenues();
@@ -832,7 +840,7 @@ function updateStatus(){const el=$('#status');const t=lastSync?lastSync.toLocale
 
 /* ---------- filters ---------- */
 function evInRange(e){if(!e.date)return false;const end=e.endDate&&e.endDate>e.date?e.endDate:e.date;return(!S.from||end>=S.from)&&(!S.to||e.date<=S.to);}
-function evOrgOK(e){return !S.orgSel.length||S.orgSel.includes(e.organizerId||'__none');}
+function evOrgOK(e){return (!S.orgSel.length||S.orgSel.includes(e.organizerId||'__none'))&&(!S.sysSel.length||S.sysSel.includes(e.system||'__none'));}
 function viewEvents(includeUndated){return S.tables.events.filter(e=>evOrgOK(e)&&(evInRange(e)||(includeUndated&&!e.date)));}
 
 /* ---------- costs & forecasting ---------- */
@@ -922,7 +930,7 @@ class Grid{
     this.wrap.replaceChildren(t);this.renderBody();this.wrap.scrollLeft=sl;this.wrap.scrollTop=st;}
   th(c){const f=this.filters[c.k],srt=this.sort&&this.sort.k===c.k?(this.sort.dir>0?' ▲':' ▼'):'';
     return h('th',{class:(f?'filtered ':'')+(c.g?'grp-'+c.g:''),title:c.l+(c.g==='f'?' (forecasting)':'')},h('div',{class:'thc'},h('span',{class:'thl'},c.l+srt),
-      c.mgr?h('button',{class:'hbtn',title:{orgs:'Edit the Organizers list',types:'Edit the Event Types list',venues:'Edit the Venues list'}[c.mgr],onclick:e=>{e.stopPropagation();({orgs:manageOrgs,types:manageTypes,venues:manageVenues})[c.mgr]();}},'✎'):null,
+      c.mgr?h('button',{class:'hbtn',title:{orgs:'Edit the Organizers list',types:'Edit the Event Types list',systems:'Edit the Game Systems list',venues:'Edit the Venues list'}[c.mgr],onclick:e=>{e.stopPropagation();({orgs:manageOrgs,systems:manageSystems,types:manageTypes,venues:manageVenues})[c.mgr]();}},'✎'):null,
       h('button',{class:'fbtn','aria-label':'Filter and sort '+c.l,title:'Filter / sort',onclick:e=>{e.stopPropagation();this.filterPopup(c,e.currentTarget);}},f?'⧩':'▾')));}
   renderBody(){if(!this.tbody)return this.render();const rows=this.rows(),cols=this.vis();const frag=document.createDocumentFragment();
     for(const r of rows)frag.append(this.tr(r,cols));
@@ -964,11 +972,12 @@ class Grid{
 }
 
 /* ---------- pop-up form for one event / plan (fields run top to bottom) ---------- */
-function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','date','_overlap','venueId']],['Venue & costs',PF.slice(5,PF.findIndex(f=>f.k==='ticketPrice')).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Other income',['storeSales','vendors','vendorFee']],['Notes',['notes']]];
-  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','venueId']],['Attendance',['attending','tickets','capacity']],['Tickets',['ticketPrice','projected']]];}
+function formSections(table){if(table==='plans')return [['Plan',['name','organizerId','type','system','date','_overlap','venueId']],['Venue & costs',PF.slice(PF.findIndex(f=>f.k==='venueId')+1,PF.findIndex(f=>f.k==='ticketPrice')).map(f=>f.k)],['Tickets',['ticketPrice','projected']],['Other income',['storeSales','vendors','vendorFee']],['Notes',['notes']]];
+  return [['Event',['date','endDate','_overlap','name','organizerId','primaryContact','secondaryContact','type','system','venueId']],['Attendance',['attending','tickets','capacity']],['Tickets',['ticketPrice','projected']]];}
 function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:EF;const fmap=Object.fromEntries(fields.map(f=>[f.k,f]));fmap._overlap={k:'_overlap',l:'',t:'overlap'};
   const isNew=!existing;const draft=existing?{...existing}:{id:uid()};
   if(isNew&&table==='events'){let d=today();if(S.from&&d<S.from)d=S.from;if(S.to&&d>S.to)d=S.to;draft.date=d;draft.endDate=d;}
+  if(isNew&&S.sysSel.length===1&&S.sysSel[0]!=='__none')draft.system=S.sysSel[0];
   if(isNew){const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1){draft.organizerId=only[0];if(table==='events'){const o=S.orgMap[only[0]];draft.primaryContact=o.primaryContact||'';draft.secondaryContact=o.secondaryContact||'';const a0=orgAddrs(o)[0];if(a0){draft.street=a0.street||'';draft.city=a0.city||'';draft.postal=a0.postal||'';}}}}
   const body=h('div',{class:'rform'});
   const opt=(v,l)=>h('option',{value:v},l);const yn=()=>[opt('',''),opt('Yes','Yes'),opt('No','No')];
@@ -984,8 +993,8 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
       case 'org':return h('select',a,opt('','— select —'),orgList().map(o=>opt(o.id,o.name||'(unnamed)')));
       case 'venue':return h('select',a,opt('','— select —'),venueList().map(x=>opt(x.id,x.name||'(unnamed)')),v&&!S.venueMap[v]?opt(v,'(removed venue)'):null);
       case 'type':{const ts=typeList();return h('select',a,opt('',''),ts.map(t=>opt(t,t)),v&&!ts.includes(v)?opt(v,v):null);}
-      case 'contact':{const o=S.orgMap[draft.organizerId];const mine=[o?.primaryContact,o?.secondaryContact].filter(Boolean);const all=new Set();
-        for(const x of S.tables.organizers){x.primaryContact&&all.add(x.primaryContact);x.secondaryContact&&all.add(x.secondaryContact);}const others=[...all].filter(c=>!mine.includes(c)).sort();
+      case 'system':{const ts=systemList();return h('select',a,opt('',''),ts.map(t=>opt(t,t)),v&&!ts.includes(v)?opt(v,v):null);}
+      case 'contact':{const o=S.orgMap[draft.organizerId];const mine=orgPeople(o);const all=new Set(S.tables.organizers.flatMap(orgPeople));const others=[...all].filter(c=>!mine.includes(c)).sort();
         return h('select',a,opt('',''),mine.length?h('optgroup',{label:o.name||'This organizer'},mine.map(c=>opt(c,c))):null,others.length?h('optgroup',{label:'Other contacts'},others.map(c=>opt(c,c))):null,v&&![...mine,...others].includes(v)?opt(v,v):null);}
       case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
       case 'overlap':return overlapEl;
@@ -993,7 +1002,7 @@ function openRecordForm(table,existing,onSaved){const fields=table==='plans'?PF:
   const overlapEl=h('div',{class:'overlapbox'});
   function refreshOverlap(){const hits=draft.date?overlapsOf(draft):[];overlapEl.className='overlapbox'+(hits.length?' warn':'');
     if(!draft.date){overlapEl.replaceChildren();return;}
-    if(!hits.length){overlapEl.replaceChildren(h('span',{class:'hint'},'✓ Nothing else in the Planner on these dates.'));return;}
+    if(!hits.length){overlapEl.replaceChildren(h('span',{class:'hint'},'✓ Nothing else in TabletopAssemble on these dates.'));return;}
     rc(overlapEl,h('b',{},`⚠ ${hits.length} other ${hits.length===1?'event is':'events are'} on at the same time:`),
       h('ul',{},hits.slice(0,8).map(x=>h('li',{},`${x.name||'Untitled'}${orgName(x.organizerId)?' — '+orgName(x.organizerId):''} · ${fmtRange(x.date,x.end)}${venueLoc(x).place?' · '+venueLoc(x).place.disp:''}${x._kind==='plan'?' (planned, not locked in)':''}`))),hits.length>8?h('div',{class:'hint'},`+${hits.length-8} more`):null);}
   const calcEl=h('div',{class:'calcline'});
@@ -1038,12 +1047,13 @@ function cellEditor(table,getGrid,rec,f){const id=rec.id,v=rec[f.k]??'';
     case 'yn':return sel([h('option',{value:''},''),h('option',{value:'Yes'},'Yes'),h('option',{value:'No'},'No')]);
     case 'org':{const os=orgList();return sel([h('option',{value:''},'— select —'),...os.map(o=>h('option',{value:o.id},o.name||'(unnamed)')),v&&!S.orgMap[v]?h('option',{value:v},'(removed organizer)'):null]);}
     case 'venue':{const vs=venueList();return sel([h('option',{value:''},'— select —'),...vs.map(x=>h('option',{value:x.id},x.name||'(unnamed)')),v&&!S.venueMap[v]?h('option',{value:v},'(removed venue)'):null]);}
-    case 'contact':{const o=S.orgMap[rec.organizerId];const mine=[o?.primaryContact,o?.secondaryContact].filter(Boolean);
-      const all=new Set();for(const x of S.tables.organizers){x.primaryContact&&all.add(x.primaryContact);x.secondaryContact&&all.add(x.secondaryContact);}
+    case 'contact':{const o=S.orgMap[rec.organizerId];const mine=orgPeople(o);
+      const all=new Set(S.tables.organizers.flatMap(orgPeople));
       const others=[...all].filter(c=>!mine.includes(c)).sort();const known=new Set([...mine,...others]);
       return sel([h('option',{value:''},''),mine.length?h('optgroup',{label:o.name||'This organizer'},mine.map(c=>h('option',{value:c},c))):null,
         others.length?h('optgroup',{label:'Other contacts'},others.map(c=>h('option',{value:c},c))):null,v&&!known.has(v)?h('option',{value:v},v):null]);}
     case 'type':{const ts=typeList();return sel([h('option',{value:''},''),...ts.map(t=>h('option',{value:t},t)),v&&!ts.includes(v)?h('option',{value:v},v):null]);}
+    case 'system':{const ts=systemList();return sel([h('option',{value:''},''),...ts.map(t=>h('option',{value:t},t)),v&&!ts.includes(v)?h('option',{value:v},v):null]);}
     case 'city':return h('input',{...a,type:'text',list:'citylist',autocomplete:'off'});
     default:return h('input',{...a,type:'text'});}}
 const fieldText=f=>f.t==='org'?r=>orgName(r[f.k]):f.t==='venue'?r=>venueName(r[f.k]):undefined;
@@ -1116,7 +1126,7 @@ function gridPaste(table){return (grid,e)=>{const text=(e.clipboardData&&e.clipb
   pasteRecords(table,m,keys,m.map((_,i)=>rowIds[row0+i]||null),grid);};}
 function pasteDialog(table,grid){const fields=table==='events'?entryFields():pasteFields(table);
   const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',capacity:'capacity',type:'type',eventtype:'type',eventname:'name',organiser:'organizerId'};
+  const alias={date:'date',startdate:'date',attending:'attending',attendance:'attending',venue:'venueId',eventvenue:'venueId',capacity:'capacity',type:'type',eventtype:'type',game:'system',eventname:'name',organiser:'organizerId'};
   const ta=h('textarea',{rows:12,style:'width:100%;white-space:pre;font-family:monospace','aria-label':'Cells copied from Excel',placeholder:'Paste cells copied from Excel here (Ctrl+V)'});
   const order=grid.vis().filter(c=>fields.some(f=>f.k===c.k));
   const go=async()=>{const m=parseCSV(ta.value.replace(/(\r?\n)+$/,''),'\t').filter(r=>r.some(c=>c.trim()));if(!m.length){alert('Paste some cells first.');return;}
@@ -1167,7 +1177,7 @@ function listManager({title,table,fields,hint,addLabel,afterSave,findPlaces}){
   if(table==='venues'){const c=g.cols.find(x=>x.k==='address');if(c){const b=c.render;c.w=360;c.render=r=>{const map=mapBtn(()=>[r.address,r.name].filter(Boolean).join(', '));map.textContent='📍';map.style.width='auto';
     return h('div',{style:'display:flex;gap:3px;align-items:center'},b(r),findBtn('🔎',()=>r.address||r.name||'',p=>{r.address=addrLine(p)||p.label;modalDirty=true;g.refreshRow(r.id);}),map);};}}
   if(findPlaces)g.bar.insertBefore(findBtn('🔎 Find a city or town…',()=>'',p=>{const nm=p.city||p.label;
-    if(findPlace(nm)&&!confirm(`“${nm}” is already known to the Map. Add your own entry that replaces it?`))return;
+    if(findPlace(nm)&&!confirm(`“${nm}” is already known to the Map of Events. Add your own entry that replaces it?`))return;
     const n={id:uid(),name:nm,lat:p.lat,lon:p.lon,population:p.pop};work.push(n);modalDirty=true;g.pinned.add(n.id);g.renderBody();g.focusRow(n.id);
     if(!p.pop)alert(`${nm} was added, but no population came with it. Type it in the Population column, then click Save.`);}),g.sIn);
   g.render();
@@ -1181,7 +1191,7 @@ function listManager({title,table,fields,hint,addLabel,afterSave,findPlaces}){
   openModal(title,g.el,[h('span',{class:'hint'},hint),h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:save},'Save')],true);
   setTimeout(()=>{if(!work.length&&canEdit()){$('.modal .gridbar button.primary').click();}},0);}
 function manageOrgs(){listManager({title:'Organizers',table:'organizers',fields:OF,addLabel:'+ Add organizer',
-  hint:'Organizers, their contacts and addresses fill the dropdowns. Picking an organizer in the events table fills in its contacts.'});}
+  hint:'Organizers, their contacts and addresses fill the dropdowns. Team Members: add more names, separated by commas (they appear in the contact dropdowns but don’t give anyone access to the app).'});}
 function manageVenues(){listManager({title:'Venues',table:'venues',fields:VF,addLabel:'+ Add venue',
   hint:'Venues fill the Venue dropdowns. Picking a venue on an event or plan copies these details into it (you can still adjust them there).',
   afterSave:async(changed,orig)=>{const ids=new Set(changed.filter(v=>orig.has(v.id)&&VENUE_KEYS.some(k=>(orig.get(v.id)[k]||'')!==(v[k]||''))).map(v=>v.id));if(!ids.size)return;
@@ -1198,6 +1208,23 @@ function manageTypes(){listManager({title:'Event Types',table:'types',fields:TF,
         if(ch)upd.push(r);}}
     if(upd.length)await saveRecs('events',upd);}});}
 
+function manageSystems(){listManager({title:'Game Systems',table:'systems',fields:SF,addLabel:'+ Add game system',
+  hint:'The games you run events for, such as Warhammer 40,000. These fill the “Game System” dropdown and the game system filter.',
+  afterSave:async(changed,orig)=>{const renames=new Map();for(const t of changed){const p=orig.get(t.id);if(p&&p.name&&t.name&&p.name!==t.name)renames.set(p.name,t.name);}
+    if(!renames.size)return;for(const table of ['events','plans']){const upd=S.tables[table].filter(e=>renames.has(e.system)).map(e=>({...e,system:renames.get(e.system)}));if(upd.length)await saveRecs(table,upd);}
+    S.sysSel=S.sysSel.map(x=>renames.get(x)||x);P.set('sysSel',S.sysSel);}});}
+
+/* ---------- game system multi-select ---------- */
+const sysLabel=x=>x==='__none'?'(No game system)':x;
+function renderSysBtn(){const n=S.sysSel.length;$('#sysBtn').textContent=(n===0?'All game systems':n===1?sysLabel(S.sysSel[0]):`${n} game systems selected`)+' ▾';}
+function sysPopup(btn){const box=h('div',{class:'flist',style:'max-height:320px'});
+  const items=[...new Set([...systemList(),...S.sysSel.filter(x=>x!=='__none'),'__none'])];
+  const apply=()=>{P.set('sysSel',S.sysSel);renderSysBtn();renderView();};
+  const draw=()=>box.replaceChildren(...items.map(i=>h('label',{},h('input',{type:'checkbox',checked:S.sysSel.includes(i),onchange:e=>{S.sysSel=e.target.checked?[...S.sysSel,i]:S.sysSel.filter(x=>x!==i);apply();}}),sysLabel(i))));
+  draw();
+  openPopup(btn,h('div',{class:'fpop'},h('div',{class:'flabel'},'Show game systems (none ticked = all)'),box,items.length===1?h('p',{class:'hint'},'Add your games under Game Systems…'):null,
+    h('div',{class:'fbtns'},h('button',{onclick:()=>{S.sysSel=[];apply();draw();}},'Show all'),h('button',{class:'primary',onclick:()=>closePopup()},'Done'))));}
+
 /* ---------- organizer multi-select ---------- */
 function renderOrgBtn(){S.orgSel=S.orgSel.filter(id=>id==='__none'||S.orgMap[id]);const n=S.orgSel.length;
   $('#orgBtn').textContent=(n===0?'All organizers':n===1?(S.orgSel[0]==='__none'?'(No organizer)':orgName(S.orgSel[0])):`${n} organizers selected`)+' ▾';}
@@ -1213,7 +1240,7 @@ function orgPopup(btn){const box=h('div',{class:'flist',style:'max-height:320px'
 
 /* ---------- calendar ---------- */
 function eventDetails(e){const c=costs(e);const rows=[['Date',e.date+(e.endDate&&e.endDate!==e.date?' → '+e.endDate:'')],['Organizer',orgName(e.organizerId)],['Primary contact',e.primaryContact],
-  ['Secondary contact',e.secondaryContact],['Type',e.type],['Venue',venueName(e.venueId)||e.location||''],['Attending',e.attending],['Tickets available',e.tickets],['Max event size',e.capacity],
+  ['Secondary contact',e.secondaryContact],['Type',e.type],['Game system',e.system],['Venue',venueName(e.venueId)||e.location||''],['Attending',e.attending],['Tickets available',e.tickets],['Max event size',e.capacity],
   ['Total cost',c.total?money(c.total):''],['Ticket price',e.ticketPrice?money(num(e.ticketPrice)):''],['Break-even attendees',peopleNeeded(e,0)??'']].filter(r=>r[1]!==''&&r[1]!=null);
   openModal(e.name||'Untitled event',h('dl',{class:'kv'},rows.map(([k,v])=>[h('dt',{},k),h('dd',{},String(v))])),
     [h('span',{class:'spacer'}),h('button',{onclick:()=>{closeModal();S.fcEvent=e.id;P.set('fcEvent',e.id);setView('forecast');}},'Open in Forecasting'),
@@ -1433,10 +1460,13 @@ function deleteCustomChart(def){if(!confirm(`Delete the custom chart “${def.na
   saveRecs('charts',[{...def,_deleted:'1'}]);S.charts=S.charts.filter(k=>k!=='c:'+def.id);P.set('charts2',S.charts);modalDirty=false;closeModal();renderView();}
 
 /* ---------- chart scope & builder (shared by Charts tab, Reports and exports) ---------- */
-// cfg: {from,to,orgSel,typeSel,venueSel,metric,charts,pieBy}
+// cfg: {from,to,orgSel,sysSel,typeSel,venueSel,metric,charts,pieBy}
 function chartScope(cfg){const tk=e=>e.type||'__none',vk=e=>e.venueId||'__none',ok=e=>e.organizerId||'__none';
   const inRange=e=>{if(!e.date)return false;const end=e.endDate&&e.endDate>e.date?e.endDate:e.date;return(!cfg.from||end>=cfg.from)&&(!cfg.to||e.date<=cfg.to);};
-  const ranged=S.tables.events.filter(inRange);const osel0=cfg.orgSel||[];
+  const dated=S.tables.events.filter(inRange);const osel0=cfg.orgSel||[];
+  const availSys=[...new Set(dated.map(e=>e.system||'__none'))].sort((a,b)=>a==='__none'?1:b==='__none'?-1:a.localeCompare(b));
+  const ssel=(cfg.sysSel||[]).filter(x=>x==='__none'||systemList().includes(x));
+  const ranged=dated.filter(e=>!ssel.length||ssel.includes(e.system||'__none'));
   const inR=ranged.filter(e=>!osel0.length||osel0.includes(ok(e)));
   const availOrg=[...orgList().map(o=>o.id).filter(id=>ranged.some(e=>e.organizerId===id)),...(ranged.some(e=>!e.organizerId)?['__none']:[])];
   const allTypes=typeList();const availType=[...new Set(inR.map(tk))].sort((a,b)=>a==='__none'?1:b==='__none'?-1:a.localeCompare(b));
@@ -1446,11 +1476,11 @@ function chartScope(cfg){const tk=e=>e.type||'__none',vk=e=>e.venueId||'__none',
   const evs=inR.filter(typeOK).filter(venueOK);
   const ids=availOrg.filter(id=>(!osel0.length||osel0.includes(id))&&evs.some(e=>ok(e)===id));
   const types=availType.filter(t=>evs.some(e=>tk(e)===t)),venues=availVenue.filter(x=>evs.some(e=>vk(e)===x));
-  return {cfg,evs,ids,types,venues,availOrg,availType,availVenue,osel:osel0.filter(x=>availOrg.includes(x)),tsel,vsel,tk,vk,ok,
+  return {cfg,evs,ids,types,venues,availSys,ssel,availOrg,availType,availVenue,osel:osel0.filter(x=>availOrg.includes(x)),tsel,vsel,tk,vk,ok,
     lab:id=>id==='__none'?'(No organizer)':orgName(id),tlab:t=>t==='__none'?'(No type)':t,vlab:x=>x==='__none'?'(No venue)':venueName(x),
     tcol:t=>t==='__none'?'#9e9e9e':pal(allTypes.indexOf(t)+3),byOrg:id=>evs.filter(e=>ok(e)===id),byVenue:x=>evs.filter(e=>vk(e)===x)};}
 function scopeSummary(X){const c=X.cfg;const list=(sel,all,lab)=>!sel.length?'All':sel.map(lab).join(', ');
-  return [`Dates: ${c.from||'start'} to ${c.to||'end'}`,`Organizers: ${list(X.osel,X.availOrg,X.lab)}`,`Event types: ${list(X.tsel,X.availType,X.tlab)}`,`Venues: ${list(X.vsel,X.availVenue,X.vlab)}`,
+  return [`Dates: ${c.from||'start'} to ${c.to||'end'}`,`Game systems: ${list(X.ssel,X.availSys,sysLabel)}`,`Organizers: ${list(X.osel,X.availOrg,X.lab)}`,`Event types: ${list(X.tsel,X.availType,X.tlab)}`,`Venues: ${list(X.vsel,X.availVenue,X.vlab)}`,
     `Measure: ${(METRICS[c.metric]||METRICS.attending).l}`,`${X.evs.length} event${X.evs.length===1?'':'s'}`];}
 // Returns chart items: {key,title,full,fn(W)->svg|null,legend:[{label,color}],notes:[],empty,kpis?,seg?}
 function buildCharts(X){const c=X.cfg,evs=X.evs,ids=X.ids,types=X.types,venues=X.venues,{lab,tlab,vlab,tcol,byOrg,byVenue,tk}=X;
@@ -1516,7 +1546,7 @@ function drawItems(cards,items,opts={}){const draws=[];
       if(it.legend.length)c.append(legendFor(it.legend));for(const n of it.notes)c.append(h('p',{class:'note'},n));});}
   if(!items.length)cards.append(h('div',{class:'emptybox',style:'grid-column:1/-1'},'No charts selected.'));
   return ()=>{draws.forEach(f=>f());cards.querySelectorAll('[data-ev]').forEach(g=>g.addEventListener('click',()=>{const ev=curEvent(g.dataset.ev);if(ev)eventDetails(ev);}));};}
-function dashCfg(){return {from:S.from,to:S.to,orgSel:S.orgSel,typeSel:S.typeSel,venueSel:S.venueSel,metric:S.metric,charts:S.charts,pieBy:S.pieBy};}
+function dashCfg(){return {from:S.from,to:S.to,orgSel:S.orgSel,sysSel:S.sysSel,typeSel:S.typeSel,venueSel:S.venueSel,metric:S.metric,charts:S.charts,pieBy:S.pieBy};}
 function renderCharts(){const v=$('#view-charts');if(!Array.isArray(S.charts))S.charts=[...CHART_DEFAULTS];
   {const seen=P.get('chartsSeen',CHARTS.map(c=>c[0]).filter(k=>!['venueBar','venueOrg','venueType','utilOrg','capEv'].includes(k)));for(const k of CHART_DEFAULTS)if(!seen.includes(k)&&!S.charts.includes(k))S.charts.push(k);P.set('charts2',S.charts);P.set('chartsSeen',CHARTS.map(c=>c[0]));}
   const X=chartScope(dashCfg());
@@ -1525,10 +1555,11 @@ function renderCharts(){const v=$('#view-charts');if(!Array.isArray(S.charts))S.
     h('button',{class:'popbtn',onclick:e=>chartPicker(e.currentTarget)},`Charts (${S.charts.filter(k=>!k.startsWith('c:')||customList().some(d=>'c:'+d.id===k)).length}) ▾`),
     h('button',{onclick:()=>openChartBuilder(),title:'Make your own chart: choose X and Y'},'+ Custom chart…'),
     h('button',{class:'popbtn',title:'Open a saved view (a saved set of chart filters)',onclick:e=>viewsPopup(e.currentTarget)},'Views ▾'),
-    h('button',{title:'Save the current date range, organizers, event types, venues and charts as a view',onclick:saveViewDialog},'Save view…'),
-    h('button',{class:'popbtn',onclick:e=>exportMenuFor(e.currentTarget,()=>({cfg:dashCfg(),title:'40K Event Dashboard',notes:'',includeEvents:true}))},'Export ▾'),
+    h('button',{title:'Save the current date range, game systems, organizers, event types, venues and charts as a view',onclick:saveViewDialog},'Save view…'),
+    h('button',{class:'popbtn',onclick:e=>exportMenuFor(e.currentTarget,()=>({cfg:dashCfg(),title:'TabletopAssemble Dashboard',notes:'',includeEvents:true}))},'Export ▾'),
     h('span',{class:'spacer'}),h('span',{class:'hint'},`${X.evs.length} event${X.evs.length===1?'':'s'} · ${X.ids.length} organizer${X.ids.length===1?'':'s'} · ${X.types.length} event type${X.types.length===1?'':'s'} · ${X.venues.length} venue${X.venues.length===1?'':'s'}`));
   const chips=h('div',{class:'chips'},
+    chipRow('Game systems',X.availSys,X.ssel,sysLabel,x=>x==='__none'?'#9e9e9e':pal(systemList().indexOf(x)+5),nx=>{S.sysSel=nx;P.set('sysSel',nx);renderSysBtn();renderCharts();}),
     chipRow('Organizers',X.availOrg,X.osel,X.lab,orgColor,nx=>{S.orgSel=nx;P.set('orgSel',nx);renderOrgBtn();renderCharts();}),
     chipRow('Event types',X.availType,X.tsel,X.tlab,X.tcol,nx=>{S.typeSel=nx;P.set('typeSel',nx);renderCharts();}),
     chipRow('Venues',X.availVenue,X.vsel,X.vlab,venueColor,nx=>{S.venueSel=nx;P.set('venueSel',nx);renderCharts();}));
@@ -1564,7 +1595,7 @@ function eventExportRow(e){const r=v=>v==null||!isFinite(v)?'':Math.round(v*100)
     r(cu),r(ts),hasF(e,'ticketPrice')?num(e.ticketPrice):'',hasNum(e.ticketPrice)?r(revOf(e)):'',costs(e).total?r(costs(e).total):'',hasFin(e)?r(profitOf(e)):''];}
 // Build an export document from a chart config. Charts are drawn in light colours for paper.
 function buildDoc({cfg,title,notes,includeEvents}){const keep=theme();document.documentElement.dataset.theme='light';
-  try{const X=chartScope(cfg);const items=buildCharts(X);const doc={title:title||'40K Event Report',notes:notes||'',summary:scopeSummary(X),created:new Date().toLocaleString(),kpis:null,charts:[],events:null};
+  try{const X=chartScope(cfg);const items=buildCharts(X);const doc={title:title||'TabletopAssemble Report',notes:notes||'',summary:scopeSummary(X),created:new Date().toLocaleString(),kpis:null,charts:[],events:null};
     for(const it of items){if(it.kpis){doc.kpis=it.kpis;continue;}CAP=null;const svg=it.fn(900);const table=capTable(CAP);
       if(!svg){doc.charts.push({title:it.title,empty:it.empty||'Nothing to show.',notes:it.notes});continue;}
       const p=svgForPaper(svg,it.legend);doc.charts.push({title:it.title,svg:p.svg,w:p.w,h:p.h,notes:it.notes,table});}
@@ -1670,11 +1701,11 @@ function exportMenuFor(btn,getSpec){const go=k=>()=>{closePopup();runExport(k,ge
 
 /* ---------- reports ---------- */
 const jget=(s,d)=>{try{const v=JSON.parse(s||'');return v==null?d:v;}catch{return d;}};
-function reportCfg(r){return {from:r.from||'',to:r.to||'',orgSel:jget(r.orgSel,[]),typeSel:jget(r.typeSel,[]),venueSel:jget(r.venueSel,[]),metric:r.metric||'attending',
+function reportCfg(r){return {from:r.from||'',to:r.to||'',orgSel:jget(r.orgSel,[]),sysSel:jget(r.sysSel,[]),typeSel:jget(r.typeSel,[]),venueSel:jget(r.venueSel,[]),metric:r.metric||'attending',
   charts:jget(r.charts,['kpi','orgBar','capEv','top']),pieBy:r.pieBy||'organizer'};}
 let curReportId=P.get('curReport','');
 function newReport(base){const y=new Date().getFullYear();const r=base?{...base,id:uid(),name:(base.name||'Report')+' (copy)'}:
-  {id:uid(),name:'New report',notes:'',from:`${y}-01-01`,to:`${y}-12-31`,orgSel:'[]',typeSel:'[]',venueSel:'[]',metric:'attending',charts:JSON.stringify(['kpi','orgBar','utilOrg','capEv','top']),pieBy:'organizer',includeEvents:'Yes'};
+  {id:uid(),name:'New report',notes:'',from:`${y}-01-01`,to:`${y}-12-31`,orgSel:'[]',sysSel:'[]',typeSel:'[]',venueSel:'[]',metric:'attending',charts:JSON.stringify(['kpi','orgBar','utilOrg','capEv','top']),pieBy:'organizer',includeEvents:'Yes'};
   saveRecs('reports',[r]);curReportId=r.id;P.set('curReport',r.id);renderReports();setTimeout(()=>{const n=$('#rp-name');n&&(n.focus(),n.select());},50);}
 function updReport(id,patch,redraw){const cur=curRec('reports',id);if(!cur)return;saveRecs('reports',[{...cur,...patch}]);if(redraw)renderReports();}
 function renderReports(){const v=$('#view-reports');const reps=[...S.tables.reports].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -1697,6 +1728,7 @@ function renderReports(){const v=$('#view-reports');const reps=[...S.tables.repo
       h('label',{},'Event list'),h('label',{style:'font-weight:400'},h('input',{type:'checkbox',checked:r.includeEvents!=='No',onchange:e=>updReport(id,{includeEvents:e.target.checked?'Yes':'No'})}),' Include the list of events in exports'),
       h('label',{for:'rp-notes'},'Notes / summary'),txt('notes',h('textarea',{id:'rp-notes',rows:3,value:r.notes||'',placeholder:'Optional text that appears at the top of the report'}))),
     h('div',{class:'chips',style:'margin-top:10px'},
+      chipRow('Game systems',X.availSys,X.ssel,sysLabel,x=>x==='__none'?'#9e9e9e':pal(systemList().indexOf(x)+5),nx=>setSel('sysSel',nx)),
       chipRow('Organizers',X.availOrg,X.osel,X.lab,orgColor,nx=>setSel('orgSel',nx)),
       chipRow('Event types',X.availType,X.tsel,X.tlab,X.tcol,nx=>setSel('typeSel',nx)),
       chipRow('Venues',X.availVenue,X.vsel,X.vlab,venueColor,nx=>setSel('venueSel',nx))),
@@ -1730,7 +1762,7 @@ function planCols(){const cols=PF.map(f=>({...f,render:r=>cellEditor('plans',()=
     render:r=>{const v=profitAt(r);return v==null?'':h('span',{class:v<0?'over':''},(v<0?'−':'')+money(Math.abs(v)));}});
   cols.push({k:'_seat',l:'Cost per Seat',t:'calc',w:100,nv:r=>{const c=costs(r).total,cap=capOf(r);return c>0&&cap>0?c/cap:0},text:r=>{const c=costs(r).total,cap=capOf(r);return c>0&&cap>0?money(c/cap):''}});
   return cols;}
-function addPlan(){const p={id:uid(),name:'',date:''};const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1)p.organizerId=only[0];
+function addPlan(){const p={id:uid(),name:'',date:''};if(S.sysSel.length===1&&S.sysSel[0]!=='__none')p.system=S.sysSel[0];const only=S.orgSel.filter(x=>S.orgMap[x]);if(only.length===1)p.organizerId=only[0];
   saveRecs('plans',[p]);planGrid.pinned.add(p.id);planGrid.renderBody();planGrid.focusRow(p.id);schedulePlanCharts();}
 function lockIn(p){if(!p)return;if(!p.date&&!confirm('This plan has no date yet. Lock it in anyway? (You can set the date in the events table.)'))return;
   if(!confirm(`Lock in “${p.name||'this plan'}” as a real event?\n\nIt will be added to the events table (and Forecasting) with this plan’s venue, costs, ticket price and projected attendance. The plan stays here for reference.`))return;
@@ -1834,7 +1866,7 @@ function renderForecast(){const v=$('#view-forecast');const t0=today();const evs
 function csvCell(v){v=String(v??'');return /[",\r\n]/.test(v)||/^\s|\s$/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function toCSV(rows){return rows.map(r=>r.map(csvCell).join(',')).join('\r\n');}
 function download(text,fn){const b=new Blob(['﻿'+text],{type:'text/csv'});const a=h('a',{href:URL.createObjectURL(b),download:fn});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
-const KINDS={places:{f:()=>PLF,l:'places'},events:{f:()=>EF,l:'events'},plans:{f:()=>PF,l:'planning events'},organizers:{f:()=>OF,l:'organizers'},types:{f:()=>TF,l:'event types'},venues:{f:()=>VF,l:'venues'}};
+const KINDS={places:{f:()=>PLF,l:'places'},events:{f:()=>EF,l:'events'},plans:{f:()=>PF,l:'planning events'},organizers:{f:()=>OF,l:'organizers'},types:{f:()=>TF,l:'event types'},systems:{f:()=>SF,l:'game systems'},venues:{f:()=>VF,l:'venues'}};
 function exportRecs(rows,fields,name,calc){const hdr=['ID',...fields.map(f=>f.l),...(calc?['Total Cost',...TARGETS.map(T=>'Need: '+T.l)]:[])];
   const cell=(r,f)=>f.t==='org'?orgName(r[f.k]):f.t==='venue'?venueName(r[f.k]):(r[f.k]||'');
   download(toCSV([hdr,...rows.map(r=>[r.id,...fields.map(f=>cell(r,f)),...(calc?[costs(r).total||'',...TARGETS.map(T=>peopleNeeded(r,T.p)??'')]:[])])]),`${name}-${today()}.csv`);}
@@ -1844,12 +1876,13 @@ function exportMenu(btn){const go=(fn)=>()=>{closePopup();fn();};openPopup(btn,h
   h('button',{class:'link',onclick:go(()=>exportRecs(planGrid?planGrid.rows():S.tables.plans,PF,'planning-events',1))},'Planning events'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.organizers,OF,'organizers'))},'Organizers'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.types,TF,'event-types'))},'Event types'),
+  h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.systems,SF,'game-systems'))},'Game systems'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.venues,VF,'venues'))},'Venues'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.places,PLF,'places'))},'Places'),h('hr'),
   h('button',{class:'link',onclick:go(fullBackup)},'Full backup — everything (.json)')));}
 function fullBackup(){P.set('lastBackup',Date.now());const t={};for(const k of FB_TABLES.filter(x=>x!=='changelog'))t[k]=(S.tables[k]||[]).map(r=>{const o={...r};delete o._updated;delete o._by;return o;});
-  saveBlob(new Blob([JSON.stringify({app:'40k-event-tracker',version:1,created:new Date().toISOString(),tables:t},null,1)],{type:'application/json'}),'40k-tracker-backup-'+today()+'.json');}
-async function restoreBackup(text){let d;try{d=JSON.parse(text);}catch{alert('That file is not a 40K Event Planner backup.');return;}if(!d||d.app!=='40k-event-tracker'||!d.tables){alert('That file is not a 40K Event Planner backup.');return;}
+  saveBlob(new Blob([JSON.stringify({app:'40k-event-tracker',version:1,created:new Date().toISOString(),tables:t},null,1)],{type:'application/json'}),'tabletopassemble-backup-'+today()+'.json');}
+async function restoreBackup(text){let d;try{d=JSON.parse(text);}catch{alert('That file is not a TabletopAssemble backup.');return;}if(!d||d.app!=='40k-event-tracker'||!d.tables){alert('That file is not a TabletopAssemble backup.');return;}
   const counts=FB_TABLES.filter(x=>x!=='changelog').map(k=>[k,(d.tables[k]||[]).length]).filter(x=>x[1]);if(!counts.length){alert('The backup is empty.');return;}
   if(!confirm('Restore this backup?\n\n'+counts.map(([k,n])=>`${n} ${KINDS[k]?.l||k}`).join('\n')+'\n\nRecords with the same ID are replaced by the backup copy; anything else is kept.'))return;
   for(const [k] of counts)await saveRecs(k,d.tables[k].filter(r=>r&&r.id&&(k!=='views'||isAdmin()||r.owner===meEmail())));renderAll();alert('Backup restored.');}
@@ -1864,7 +1897,7 @@ function parseCSV(t,D=','){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',
 function normDate(s){s=(s||'').trim();if(!s)return '';if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const d=new Date(s);return isNaN(d)?s:iso(d);}
 async function importCSV(kind,text){const rows=parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));if(rows.length<2){alert('That file has no data rows.');return;}
   const fields=KINDS[kind].f();const norm=s=>s.trim().toLowerCase().replace(/[^a-z0-9]/g,'');const isEv=kind==='events'||kind==='plans';
-  const alias={address:'street',streetaddress:'street',town:'city',postalcode:'postal',zip:'postal',eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',capacity:'capacity',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
+  const alias={address:'street',streetaddress:'street',town:'city',postalcode:'postal',zip:'postal',eventlocation:'venueId',location:'venueId',venue:isEv?'venueId':'name',eventvenue:'venueId',capacity:'capacity',organizer:isEv?'organizerId':'name',type:kind==='types'?'name':'type',gamesystem:kind==='systems'?'name':'system',game:kind==='systems'?'name':'system',typeofevent:kind==='types'?'name':'type',name:'name',eventname:'name'};
   const map={};rows[0].forEach((hd,i)=>{const n=norm(hd);if(n==='id'){map[i]='id';return;}const f=fields.find(f=>norm(f.l)===n||norm(f.k)===n);const k=f?f.k:alias[n];if(k&&fields.some(f=>f.k===k)&&!Object.values(map).includes(k))map[i]=k;});
   if(!Object.values(map).some(k=>k!=='id')){alert('None of the column headers matched. Export a file first to see the expected headers.');return;}
   const existing=S.tables[kind];const out=[],newOrgs=[],newVenues=[];let upd=0;
@@ -1977,7 +2010,7 @@ function refreshCityList(){let dl=$('#citylist');if(!dl)return;const names=[...n
   dl.replaceChildren(...names.map(n=>h('option',{value:n})));}
 const PLF=[{k:'name',l:'City / Town (e.g. Paris, France)',w:260},{k:'lat',l:'Latitude',w:100},{k:'lon',l:'Longitude',w:100},{k:'population',l:'Population',t:'num',w:120},{k:'notes',l:'Notes',w:220}];
 function managePlaces(){listManager({findPlaces:true,title:'Places — cities, towns and their populations',table:'places',fields:PLF,addLabel:'+ Add place',
-  hint:'The Map uses these. Built-in places are already known; add other towns with “Find a city or town”, and check the population it fills in. A place with the same name as a built-in one replaces it, so you can correct a population.',
+  hint:'The Map of Events uses these. Built-in places are already known; add other towns with “Find a city or town”, and check the population it fills in. A place with the same name as a built-in one replaces it, so you can correct a population.',
   afterSave:async()=>{S._pl=null;}});}
 
 /* ---------- Where an event is: the address of its Venue ---------- */
@@ -2000,7 +2033,7 @@ function venueLoc(r){const v=r&&r.venueId?S.venueMap[r.venueId]:null;const out={
   if(!v)return no('Venue was removed','The Venue attached to this event has been removed. Pick another in Event Entry.');
   if(!out.address)return no('Venue has no address',`The Venue “${v.name||'(unnamed)'}” has no address. Add it under Venues….`);
   const a=addressCity(out.address);out.place=a.place;
-  if(!a.place)return no('City not recognised',`No city the Map knows was found in “${out.address}”. Write the Venue address as Street, City, Postal code, or add the town under Places….`);
+  if(!a.place)return no('City not recognised',`No city the Map of Events knows was found in “${out.address}”. Write the Venue address as Street, City, Postal code, or add the town under Places….`);
   if(a.place.lat==null)return no('Town has no map position',`“${a.place.disp}” has no latitude/longitude yet. Add them under Places….`);
   return out;}
 
@@ -2138,7 +2171,7 @@ function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool'
             here.length>3?h('div',{class:'evbadge',style:'margin-left:24px'},`★ +${here.length-3} more events here`):null);}),rows.length>200?h('div',{class:'hint'},'Type to narrow the list…'):null);};
       parts.push(h('div',{class:'flabel',style:'margin-top:10px'},p?`Event city: ${p.disp} (always counted)`:'This event has no mapped city yet'),tot,q,chk,
         h('div',{class:'fbtns',style:'justify-content:space-between;margin-top:6px'},h('button',{onclick:()=>{sel.clear();setPool(e,[]);drawTot();drawChecks();drawMap();drawList();}},'Clear pool'),h('button',{onclick:fitSel},'Zoom to pool')),
-        h('div',{class:'hint'},'★ marks a town that already has an event in the Planner. Missing a town? Use Places… above.'));drawTot();drawChecks();}
+        h('div',{class:'hint'},'★ marks a town that already has an event in TabletopAssemble. Missing a town? Use Places… above.'));drawTot();drawChecks();}
     rc(detail,...parts);}
   side.append(top,listBox,detail);v.replaceChildren(wrap,side);drawList();drawDetail();requestAnimationFrame(()=>drawMap());}
 
@@ -2148,24 +2181,24 @@ const SECTIONS=[
  {k:'home',l:'Home',tip:'Home: an overview of every section of the planner.',desc:'This page. A quick guide to what each section does.'},
  {k:'table',l:'Event Entry',tip:'Event Entry: where you add and edit events, in an Excel-style grid you can filter and sort.',desc:'Where events are entered. Every event in a spreadsheet-style grid. Add events, edit cells, filter and sort any column like Excel, and see total cost and same-time warnings.'},
  {k:'calendar',l:'Calendar',tip:'Calendar: events laid out on a month calendar, coloured by organizer.',desc:'Events shown on real month calendars for the selected date range. Opens on the current month with today highlighted; the Today button jumps back.'},
- {k:'map',l:'Map',tip:'Map: events placed on a map of Ontario, coloured by past / current / future.',desc:'Events on a map of Ontario using the address of each event’s Venue. Three colours show finished, happening-now and upcoming events, with dates and the population each event can draw from (its own city or a pool of cities you choose).'},
+ {k:'map',l:'Map of Events',tip:'Map of Events: events placed on a map of Ontario, coloured by past / current / future.',desc:'Events on a map of Ontario using the address of each event’s Venue. Three colours show finished, happening-now and upcoming events, with dates and the population each event can draw from (its own city or a pool of cities you choose).'},
  {k:'charts',l:'Charts',tip:'Charts: attendance and profit charts you can filter and save as Views.',desc:'Line, bar and pie charts of attendance, revenue, cost and profit. Filter by organizer, event type and venue, build custom charts, export, and save your filters as a public or private View.'},
  {k:'planning',l:'Planning',tip:'Planning: try out possible events and compare venues before committing.',desc:'A what-if table for events you are only considering. Pick a venue to fill in its costs, compare profitability with charts, and lock a plan in to turn it into a real event.'},
  {k:'forecast',l:'Forecasting',tip:'Forecasting: how many attendees you need to break even or hit 10/25/50% profit.',desc:'For confirmed future events. Shows how many people are needed to break even or reach 10%, 25% and 50% profit, or what ticket price is needed for your projected attendance.'},
  {k:'reports',l:'Reports',tip:'Reports: saved, shareable report layouts you can export.',desc:'Build named reports from your charts and data, preview them and export to PDF, Word, Excel or CSV.'},
  {k:'help',l:'Help',tip:'Help: step-by-step guidance and how your data is protected.',desc:'Detailed guidance for every part of the app, with a table of contents, plus how your data is secured.'}];
 function renderHome(){const v=$('#view-home');
-  v.replaceChildren(h('h2',{},'40K Event Planner'),h('p',{},'Track events, compare organizers and venues, plan and forecast profit, and see where events happen. Choose a section below, or use the tabs along the top (hover a tab for a short description).'),
+  v.replaceChildren(h('h2',{},'TabletopAssemble'),h('p',{},'Track events, compare organizers and venues, plan and forecast profit, and see where events happen. Choose a section below, or use the tabs along the top (hover a tab for a short description).'),
     h('div',{class:'homegrid'},SECTIONS.filter(x=>x.k!=='home').map(x=>h('button',{class:'homecard',onclick:()=>setView(x.k)},h('b',{},x.l),x.desc))),
-    h('div',{class:'homegrid'},[['Organizers…','Add organizers with contacts and addresses; they fill the dropdowns in every table.'],['Event Types…','Name event types and set how many days they last, so end dates fill in automatically.'],['Venues…','Store venue capacity, daily cost, tables, chairs, modular space, Internet and A/V charges.'],['Places…','Add cities and populations used by the Map.'],['Settings…','Your access, password, display mode and, for Admins, who can use the app and the change log.']].map(([a,b])=>h('div',{class:'homecard',style:'cursor:default'},h('b',{},a),b))),
+    h('div',{class:'homegrid'},[['Organizers…','Add organizers with contacts and addresses; they fill the dropdowns in every table.'],['Event Types…','Name event types and set how many days they last, so end dates fill in automatically.'],['Game Systems…','List the games you run events for, and filter every view by game.'],['Venues…','Store venue capacity, daily cost, tables, chairs, modular space, Internet and A/V charges.'],['Places…','Add cities and populations used by the Map of Events.'],['Settings…','Your access, password, display mode and, for Admins, who can use the app and the change log.']].map(([a,b])=>h('div',{class:'homecard',style:'cursor:default'},h('b',{},a),b))),
     h('p',{class:'hint'},`Signed in as ${FB&&FB.email?FB.email:(S.user||'this device')} · Access: ${ROLES[ROLE]||ROLE||'Local'}`));}
 const HELP=[
  ['start','Getting started',['Use the tabs across the top to move between sections. The date range, organizer picker and buttons below the tabs apply to every section: what you see is limited to the date range and organizers chosen there.','Every table works like Excel: click a column’s ▾ to filter or sort, click a cell to edit it, and use the search box to find rows.','If a bar appears saying events are hidden, they fall outside the date range. Use “Widen range to include them” or “Show all dates”.']],
  ['access','Signing in and access levels',['Sign in with Google or with an email and password.','To get access, a new person says why they want it and which level they would like. The requested level is only a request. If they create a password account, the request is sent after they click the link that confirms their email.','Admins review requests in Settings > Security > Users under Pending requests: pick the access to give (View Only unless you change it), then Approve, or Deny. A denied account can be given access later in the Users table.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people, set their access and send password reset links in Settings > Security > Users.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you. While signed in, use Reset my password in Settings > Security > Users. Admins can also send anyone with a password login a reset link with the Reset password button there; nobody can see or choose another person’s password.']],
- ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills in the contacts.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
+ ['setup','Organizers, Event Types, Game Systems, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills in the contacts. Put any other people in Team Members, separated by commas; they appear in the contact dropdowns. Adding a name does not give that person access to the app.','Game Systems…: list the games you run events for. Pick one in the Game System column of Event Entry or Planning. “All game systems” in the toolbar limits every view to the ones you tick, including “(No game system)”, and Charts, reports and saved views remember the choice. Events entered before this have no game system until you set one.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, a security daily rate (multiplied by the number of days the event runs and added to its cost), table and chair rental/purchase costs, an address (with address search and Google Maps buttons), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map of Events uses them to place events and to total the population an event can draw from. “Find a city or town” adds places from anywhere in the world; check the population.']],
  ['table','Event Entry',['Copy from Excel: click a cell and press Ctrl+V to paste a block of cells over the table from that point (extra rows become new events). “Paste from Excel…” adds many new rows; include a heading row to match columns by name. You are asked to confirm before anything is saved. “Copy table” copies the rows shown so you can paste them into Excel.','Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Venue: pick from the list you keep under Venues…. Its capacity and costs are copied into the event, and Max Event Size is filled in from the venue capacity if it is blank. The venue’s address and costs are kept under Venues…. To adjust costs for one event, or to add modular space, Internet or A/V to it, use Forecasting (tick “Include past events” for finished ones).']],
  ['calendar','Calendar',['Shows month calendars for the date range. It opens on the current month with today outlined; the Today button jumps back to it (and widens the range if today is outside it).','Click an event chip for its details. Colours are per organizer.']],
- ['map','Map',['Events appear at the city in the address of their Venue (set the address under Venues… and pick the Venue in Event Entry). Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “Event’s city” or “Custom pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','An event that can’t be placed is marked “Not on the map” with the reason: no Venue attached, the Venue has no address, or no known city in the address. Write addresses as Street, City, Postal code; add missing towns under Places….']],
+ ['map','Map of Events',['Events appear at the city in the address of their Venue (set the address under Venues… and pick the Venue in Event Entry). Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “Event’s city” or “Custom pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','An event that can’t be placed is marked “Not on the map” with the reason: no Venue attached, the Venue has no address, or no known city in the address. Write addresses as Street, City, Postal code; add missing towns under Places….']],
  ['charts','Charts and saved Views',['Pick a Measure, choose which charts to show, and filter by organizer, event type and venue with the chips. + Custom chart… builds your own.','Save view…: stores the current date range, organizers, event types, venues, measure and chosen charts under a name. Choose Private (only you) or Public (everyone signed in).','Views ▾: opens any public view and your own private views. You can delete views you created (Admins can also delete public ones). Once an Admin has published the current database rules, View Only people can save private views too.']],
  ['planning','Planning',['Use Planning to test an idea: pick a venue, ticket price and projected attendance and see cost, cost per seat and break-even attendance. Charts below compare plans.','Other income: enter Projected Store Sales (money made selling things at the event), the number of Vendors, and what each vendor pays for a spot. Together they are taken off what ticket sales need to bring in, and are added to projected profit. If they cover a target on their own, the attendees needed show 0.','Lock in turns a plan into a real event.']],
  ['forecast','Forecasting',['Pick a future event. The venue costs fill in; adjust anything. The page shows attendees needed to break even and for 10%, 25% and 50% profit, and the ticket price needed for your projected attendance. Costs include security (the venue’s daily rate × the number of days the event runs), and store sales and vendor fees count towards each target. The Charts section shows ticket revenue only.','Choose whether profit % is measured on total cost (markup) or on revenue (margin).']],
@@ -2222,7 +2255,7 @@ function viewsPopup(btn){const vs=visibleViews();
       (isAdmin()||(v.owner===meEmail()&&(canEdit()||(canSaveViews()&&isOwnPrivate(v)))))?h('button',{class:'icon rofix',title:'Delete this view',onclick:()=>{if(!confirm(`Delete the view “${v.name}”?`))return;closePopup();saveRecs('views',[{...v,_deleted:'1'}]).then(renderCharts);}},'🗑'):null))
     :h('div',{class:'hint',style:'padding:6px'},'No saved views yet. Set up your filters, then click “Save view…”.')));}
 function applyView(v){let c={};try{c=JSON.parse(v.config||'{}');}catch(e){}
-  S.orgSel=c.orgSel||[];P.set('orgSel',S.orgSel);S.typeSel=c.typeSel||[];P.set('typeSel',S.typeSel);S.venueSel=c.venueSel||[];P.set('venueSel',S.venueSel);
+  S.orgSel=c.orgSel||[];P.set('orgSel',S.orgSel);S.sysSel=c.sysSel||[];P.set('sysSel',S.sysSel);renderSysBtn();S.typeSel=c.typeSel||[];P.set('typeSel',S.typeSel);S.venueSel=c.venueSel||[];P.set('venueSel',S.venueSel);
   if(c.metric&&METRICS[c.metric]){S.metric=c.metric;P.set('metric',S.metric);}if(c.pieBy){S.pieBy=c.pieBy;P.set('pieBy',S.pieBy);}
   if(Array.isArray(c.charts)){S.charts=c.charts;P.set('charts2',S.charts);}
   renderOrgBtn();setRange(c.from||'',c.to||'');}
@@ -2231,9 +2264,9 @@ function saveViewDialog(){if(!canSaveViews()){alert('Saving a view needs Modify 
   const vis=h('select',{},h('option',{value:'private'},'Private — only me'),canEdit()?h('option',{value:'public'},'Public — everyone who can sign in'):null);
   const save=async()=>{const nm=name.value.trim();if(!nm){alert('Give the view a name.');return;}
     if(visibleViews().some(v=>v.owner===meEmail()&&(v.name||'').toLowerCase()===nm.toLowerCase())&&!confirm(`You already have a view called “${nm}”. Save another with the same name?`))return;
-    const cfg={from:S.from||'',to:S.to||'',orgSel:S.orgSel,typeSel:S.typeSel,venueSel:S.venueSel,metric:S.metric,pieBy:S.pieBy,charts:S.charts};
+    const cfg={from:S.from||'',to:S.to||'',orgSel:S.orgSel,sysSel:S.sysSel,typeSel:S.typeSel,venueSel:S.venueSel,metric:S.metric,pieBy:S.pieBy,charts:S.charts};
     await saveRecs('views',[{id:uid(),name:nm,owner:meEmail(),visibility:vis.value,config:JSON.stringify(cfg),created:new Date().toISOString()}]);closeModal();renderCharts();};
-  openModal('Save view',h('div',{style:'display:flex;flex-direction:column;gap:10px'},h('label',{},'Name',h('br'),name),h('label',{},'Who can use it',h('br'),vis),h('p',{class:'hint'},'Saves the current date range, organizers, event types, venues, measure and chosen charts.')),
+  openModal('Save view',h('div',{style:'display:flex;flex-direction:column;gap:10px'},h('label',{},'Name',h('br'),name),h('label',{},'Who can use it',h('br'),vis),h('p',{class:'hint'},'Saves the current date range, game systems, organizers, event types, venues, measure and chosen charts.')),
     [h('span',{class:'spacer'}),h('button',{onclick:closeModal},'Cancel'),h('button',{class:'primary',onclick:save},'Save view')]);setTimeout(()=>name.focus(),0);}
 
 /* ---------- change log ---------- */
@@ -2252,7 +2285,7 @@ function logChanges(table,recs){if(table==='changelog'||!canEdit())return;
   else saveRecs('changelog',out);}
 const logBytes=()=>S.tables.changelog.reduce((n,r)=>n+JSON.stringify(r).length,0);
 const logText=()=>[...S.tables.changelog].sort((a,b)=>(a.at||'').localeCompare(b.at||'')).map(r=>[r.at,r.by,r.area,r.action,r.target,r.detail].join(' | ')).join('\n')+'\n';
-function exportLog(){saveBlob(new Blob(['40K Event Planner change log — exported '+new Date().toISOString()+'\ntime | user | area | action | item | details\n'+logText()],{type:'text/plain'}),'40k-change-log-'+today()+'.txt');}
+function exportLog(){saveBlob(new Blob(['TabletopAssemble change log — exported '+new Date().toISOString()+'\ntime | user | area | action | item | details\n'+logText()],{type:'text/plain'}),'tabletopassemble-change-log-'+today()+'.txt');}
 async function clearLog(){await saveRecs('changelog',S.tables.changelog.map(r=>({id:r.id,_deleted:'1'})));}
 let backupAsked=false;
 function checkBackup(){if(backupAsked||!isAdmin())return;const last=+P.get('lastBackup',0)||0,snooze=+P.get('backupSnooze',0)||0,now=Date.now();
@@ -2292,7 +2325,7 @@ function renderRangeNote(){const out=S.tables.events.filter(e=>e.date&&evOrgOK(e
   el.replaceChildren(h('div',{class:'rangenote'},`⚠ ${out.length} event${out.length===1?' is':'s are'} hidden because ${out.length===1?'it falls':'they fall'} outside the date range (${ds[0]===de[de.length-1]?ds[0]:ds[0]+' to '+de[de.length-1]}).`,
     h('button',{onclick:()=>{const f=[S.from||ds[0],ds[0]].sort()[0],t=[S.to||de[de.length-1],de[de.length-1]].sort()[1];setRange(f,t);}},'Widen range to include them'),
     h('button',{onclick:()=>setRange('','')},'Show all dates')));}
-function renderAll(){renderOrgBtn();refreshCityList();renderView();updateStatus();try{checkLogSize();checkBackup();}catch(e){}}
+function renderAll(){renderOrgBtn();renderSysBtn();refreshCityList();renderView();updateStatus();try{checkLogSize();checkBackup();}catch(e){}}
 function setRange(f,t){S.from=f||'';S.to=t||'';$('#from').value=S.from;$('#to').value=S.to;P.set('from',S.from);P.set('to',S.to);renderView();}
 function preset(k){const r=rangeFor(k);if(r)setRange(r[0],r[1]);}
 function rangeFor(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();const D=(a,b,c)=>iso(new Date(a,b,c));const setRange=(a,b)=>[a,b];
@@ -2309,7 +2342,7 @@ async function init(){applyTheme(P.get('theme','light'));$('#from').value=S.from
   $('#theme').onchange=e=>{applyTheme(e.target.value);renderView();};
   $('#from').onchange=e=>setRange(e.target.value,S.to);$('#to').onchange=e=>setRange(S.from,e.target.value);
   $('#preset').onchange=e=>{preset(e.target.value);e.target.value='';};
-  $('#orgBtn').onclick=e=>orgPopup(e.currentTarget);$('#btnOrgs').onclick=manageOrgs;$('#btnTypes').onclick=manageTypes;$('#btnVenues').onclick=manageVenues;$('#btnPlaces').onclick=managePlaces;
+  $('#orgBtn').onclick=e=>orgPopup(e.currentTarget);$('#btnOrgs').onclick=manageOrgs;$('#btnTypes').onclick=manageTypes;$('#sysBtn').onclick=e=>sysPopup(e.currentTarget);$('#btnSystems').onclick=manageSystems;$('#btnVenues').onclick=manageVenues;$('#btnPlaces').onclick=managePlaces;
   $('#btnExport').onclick=e=>exportMenu(e.currentTarget);$('#btnImport').onclick=e=>importMenu(e.currentTarget);
   for(const b of document.querySelectorAll('#tabs button')){b.onclick=()=>setView(b.dataset.view);const sec=SECTIONS.find(x=>x.k===b.dataset.view);if(sec)b.title=sec.tip;}
   if(MODE==='firebase')setupOffline();

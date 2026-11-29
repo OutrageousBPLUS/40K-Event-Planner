@@ -1,5 +1,5 @@
 /**
- * 40K Event Planner: account-request emails (Google Apps Script, free, no billing card).
+ * TabletopAssemble: account-request emails (Google Apps Script, free, no billing card).
  *
  * When someone asks for access, this sends:
  *   1. the applicant: "your account will be reviewed when the Administrator has a moment"
@@ -77,8 +77,8 @@ function handle(idToken) {
 
   // Fixed wording only: nothing the applicant typed goes into their own email.
   MailApp.sendEmail({
-    to: email, name: '40K Event Planner', subject: '40K Event Planner: we received your account request',
-    body: 'Thanks for signing up for the 40K Event Planner.\n\n' +
+    to: email, name: 'TabletopAssemble', subject: 'TabletopAssemble: we received your account request',
+    body: 'Thanks for signing up for TabletopAssemble.\n\n' +
       'Your account will be reviewed when the Administrator has a moment. Until it is approved you won\'t be able to see the data.\n\n' +
       APP_URL + '\n\nIf you didn\'t ask for this, you can ignore this email.'
   });
@@ -87,7 +87,7 @@ function handle(idToken) {
     const levels = { view: 'View Only', modify: 'Modify', admin: 'Admin' };
     const oneLine = function (text) { return text.replace(/[\r\n]+/g, ' '); };
     MailApp.sendEmail({
-      to: admins.join(','), name: '40K Event Planner', subject: '40K Event Planner: new account request from ' + email,
+      to: admins.join(','), name: 'TabletopAssemble', subject: 'TabletopAssemble: new account request from ' + email,
       body: 'A new account is waiting for review.\n\n' +
         'Email: ' + email + '\n' +
         'Name: ' + (oneLine(field('name', 100)) || 'not given') + '\n' +
@@ -110,6 +110,6 @@ function testSetup() {
   const admins = adminList();
   if (!admins.length) throw new Error('Add the ADMIN_EMAILS script property first (Project Settings).');
   UrlFetchApp.fetch(APP_URL, { muteHttpExceptions: true });
-  MailApp.sendEmail({ to: admins.join(','), name: '40K Event Planner', subject: '40K Event Planner: email test',
+  MailApp.sendEmail({ to: admins.join(','), name: 'TabletopAssemble', subject: 'TabletopAssemble: email test',
     body: 'Account-request emails are set up. Emails left today: ' + MailApp.getRemainingDailyQuota() });
 }

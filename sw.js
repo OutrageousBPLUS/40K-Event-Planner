@@ -1,4 +1,4 @@
-/* 40K Event Tracker - keeps a copy of the app on this device so it opens with no connection.
+/* TabletopAssemble - keeps a copy of the app on this device so it opens with no connection.
    Upload this next to index.html. Event data is NOT handled here (Firestore does that). */
 const FBV='10.12.2';                      // must match FBV in index.html
 const CACHE='40k-app-'+FBV+'-2';
