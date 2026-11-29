@@ -219,7 +219,7 @@ table.res tr.tot td{font-weight:700;background:var(--panel)}
 <header class="top">
   <nav class="tabs" id="tabs" role="tablist">
     <button data-view="home" role="tab">Home</button>
-    <button data-view="table" role="tab">Table</button>
+    <button data-view="table" role="tab">Event Entry</button>
     <button data-view="calendar" role="tab">Calendar</button>
     <button data-view="map" role="tab">Map</button>
     <button data-view="charts" role="tab">Charts</button>
@@ -1686,7 +1686,7 @@ function exportMenu(btn){const go=(fn)=>()=>{closePopup();fn();};openPopup(btn,h
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.venues,VF,'venues'))},'Venues'),
   h('button',{class:'link',onclick:go(()=>exportRecs(S.tables.places,PLF,'places'))},'Places'),h('hr'),
   h('button',{class:'link',onclick:go(fullBackup)},'Full backup — everything (.json)')));}
-function fullBackup(){const t={};for(const k of FB_TABLES.filter(x=>x!=='changelog'))t[k]=(S.tables[k]||[]).map(r=>{const o={...r};delete o._updated;delete o._by;return o;});
+function fullBackup(){P.set('lastBackup',Date.now());const t={};for(const k of FB_TABLES.filter(x=>x!=='changelog'))t[k]=(S.tables[k]||[]).map(r=>{const o={...r};delete o._updated;delete o._by;return o;});
   saveBlob(new Blob([JSON.stringify({app:'40k-event-tracker',version:1,created:new Date().toISOString(),tables:t},null,1)],{type:'application/json'}),'40k-tracker-backup-'+today()+'.json');}
 async function restoreBackup(text){let d;try{d=JSON.parse(text);}catch{alert('That file is not a 40K Event Planner backup.');return;}if(!d||d.app!=='40k-event-tracker'||!d.tables){alert('That file is not a 40K Event Planner backup.');return;}
   const counts=FB_TABLES.filter(x=>x!=='changelog').map(k=>[k,(d.tables[k]||[]).length]).filter(x=>x[1]);if(!counts.length){alert('The backup is empty.');return;}
@@ -1960,7 +1960,7 @@ function renderMap(){const v=$('#view-map');const mode=S.popMode==='pool'?'pool'
 /* ---------- sections (Home page, tooltips, Help) ---------- */
 const SECTIONS=[
  {k:'home',l:'Home',tip:'Home: an overview of every section of the planner.',desc:'This page. A quick guide to what each section does.'},
- {k:'table',l:'Table',tip:'Table: all events in an Excel-style grid you can filter, sort and edit.',desc:'Every event in a spreadsheet-style grid. Add events, edit cells, filter and sort any column like Excel, and see total cost and same-time warnings.'},
+ {k:'table',l:'Event Entry',tip:'Event Entry: where you add and edit events, in an Excel-style grid you can filter and sort.',desc:'Where events are entered. Every event in a spreadsheet-style grid. Add events, edit cells, filter and sort any column like Excel, and see total cost and same-time warnings.'},
  {k:'calendar',l:'Calendar',tip:'Calendar: events laid out on a month calendar, coloured by organizer.',desc:'Events shown on real month calendars for the selected date range. Opens on the current month with today highlighted; the Today button jumps back.'},
  {k:'map',l:'Map',tip:'Map: events placed on a map of Ontario, coloured by past / current / future.',desc:'Events on a map of Ontario using the address on each event. Three colours show finished, happening-now and upcoming events, with dates and the population each event can draw from (its own city or a pool of cities you choose).'},
  {k:'charts',l:'Charts',tip:'Charts: attendance and profit charts you can filter and save as Views.',desc:'Line, bar and pie charts of attendance, revenue, cost and profit. Filter by organizer, event type and venue, build custom charts, export, and save your filters as a public or private View.'},
@@ -1977,7 +1977,7 @@ const HELP=[
  ['start','Getting started',['Use the tabs across the top to move between sections. The date range, organizer picker and buttons below the tabs apply to every section: what you see is limited to the date range and organizers chosen there.','Every table works like Excel: click a column’s ▾ to filter or sort, click a cell to edit it, and use the search box to find rows.','If a bar appears saying events are hidden, they fall outside the date range. Use “Widen range to include them” or “Show all dates”.']],
  ['access','Signing in and access levels',['Sign in with Google or with an email and password. New accounts wait for an Admin to approve them.','View Only can look at everything. Modify can add and change events, plans, organizers, venues, types, reports, charts and views. Admin can do everything and approve people and set their access in Settings › Security.','Forgot your password? On the sign-in page choose “I forgot my password” and a secure link is emailed to you.']],
  ['setup','Organizers, Event Types, Venues and Places',['Organizers…: enter each organizer with primary and secondary contacts and one or more addresses. Choosing the organizer on an event fills those in.','Event Types…: set Days (1 = ends the same day, 2 = the next day, …). Choosing a type and a start date fills in the end date.','Venues…: capacity, rental days, cost per day, table and chair rental/purchase costs, an address (with a Google Maps lookup button), whether the venue is modular (extra space for an extra cost) and any separate Internet and A/V charges.','Places…: city names with populations. The Map uses them to place events and to total the population an event can draw from.']],
- ['table','Table',['Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Address: use an organizer’s saved address or a different one; a different address is saved to the organizer for next time. “Look up on Google Maps” opens the address in Google Maps in a new tab.','Venue: choosing a venue copies its details into the event; you can still adjust them. Tick Use Modular Space / Add Internet / Add A/V to include those extras in the cost.']],
+ ['table','Event Entry',['Click “+ New event…” to add an event in a form. While you pick dates it warns you if another event is on at the same time.','Address: use an organizer’s saved address or a different one; a different address is saved to the organizer for next time. “Look up on Google Maps” opens the address in Google Maps in a new tab.','Venue: choosing a venue copies its details into the event; you can still adjust them. Tick Use Modular Space / Add Internet / Add A/V to include those extras in the cost.']],
  ['calendar','Calendar',['Shows month calendars for the date range. It opens on the current month with today outlined; the Today button jumps back to it (and widens the range if today is outside it).','Click an event chip for its details. Colours are per organizer.']],
  ['map','Map',['Events appear at the city of their address. Colours: upcoming, happening now, and finished. Labels show dates and population.','Population: choose “City only” (the event’s own city) or “Pool of cities” and tick other cities whose people could attend. Cities that already have an event are marked.','Events whose city isn’t in Places are listed under “Not on the map”. Add the city in Places…']],
  ['charts','Charts and saved Views',['Pick a Measure, choose which charts to show, and filter by organizer, event type and venue with the chips. + Custom chart… builds your own.','Save view…: stores the current date range, organizers, event types, venues, measure and chosen charts under a name. Choose Private (only you) or Public (everyone signed in).','Views ▾: opens any public view and your own private views. You can delete views you created (Admins can delete any).']],
@@ -1985,7 +1985,7 @@ const HELP=[
  ['forecast','Forecasting',['Pick a future event. The venue costs fill in; adjust anything. The page shows attendees needed to break even and for 10%, 25% and 50% profit, and the ticket price needed for your projected attendance.','Choose whether profit % is measured on total cost (markup) or on revenue (margin).']],
  ['reports','Reports and exports',['Reports saves a named layout that you can export to PDF, Word, Excel or CSV.','Import CSV / Export CSV move data in and out. Full backup (.json) saves everything; keep backups private and don’t put them on GitHub.']],
  ['display','Display modes',['Light, Dark, Colour-blind and High contrast modes are in the selector at the top right and in Settings › Display. The choice is saved on your device.']],
- ['log','Change log (Admins)',['Settings › Change log lists who changed what and when (add, edit, delete, access changes) to help troubleshoot. “Export .txt” saves it as a text file.','When the log reaches 500 KB, Admins are prompted to download it and then it is cleared, or to clear it without downloading.']],
+ ['log','Change log (Admins)',['Settings › Change log lists who changed what and when (add, edit, delete, access changes) to help troubleshoot. “Export .txt” saves it as a text file.','When the log reaches 500 KB, Admins are prompted to download it and then it is cleared, or to clear it without downloading. At 750 KB it is cleared automatically.','About once a month, an Admin who signs in is reminded to make a full backup (Import / Export › Full backup).']],
  ['offline','Working offline',['The page and your data are kept on your device, so the app opens without a connection and changes are saved when you reconnect. You can’t sign in for the first time while offline.']],
  ['security','How your data is secured',['Encrypted in transit: the site is served over HTTPS (GitHub Pages) and the app talks to Google Firebase over HTTPS only. The app redirects to HTTPS if opened insecurely.','Passwords: handled entirely by Firebase Authentication, which stores them salted and hashed. This app never stores or sees your password and Admins cannot read it. Please still use a unique password, since people often reuse one.','Encrypted at rest: Firebase encrypts stored data on Google’s servers.','Access control: only signed-in, approved people can read or change data, and what they can do depends on their access level. Private views and the change log are limited to the right people by the app.','Honest limits: event data (names, contacts, addresses) is not additionally encrypted by this app, so someone with full access to the Firebase project could read it. Avoid entering highly sensitive personal information (for example home addresses of private individuals, ID numbers or payment details). Keep the Firebase and GitHub accounts protected with two-step verification.']],
  ['trouble','Troubleshooting',['A red dot at the top right means changes are waiting to save; they are kept on your device and sent when the connection returns.','Event missing? Check the date range and organizer picker, and the hidden-events bar.','Nothing to edit? You probably have View Only access; ask an Admin in Settings › Security.']]];
@@ -2039,12 +2039,21 @@ const logBytes=()=>S.tables.changelog.reduce((n,r)=>n+JSON.stringify(r).length,0
 const logText=()=>[...S.tables.changelog].sort((a,b)=>(a.at||'').localeCompare(b.at||'')).map(r=>[r.at,r.by,r.area,r.action,r.target,r.detail].join(' | ')).join('\n')+'\n';
 function exportLog(){saveBlob(new Blob(['40K Event Planner change log — exported '+new Date().toISOString()+'\ntime | user | area | action | item | details\n'+logText()],{type:'text/plain'}),'40k-change-log-'+today()+'.txt');}
 async function clearLog(){await saveRecs('changelog',S.tables.changelog.map(r=>({id:r.id,_deleted:'1'})));}
+let backupAsked=false;
+function checkBackup(){if(backupAsked||!isAdmin())return;const last=+P.get('lastBackup',0)||0,snooze=+P.get('backupSnooze',0)||0,now=Date.now();
+  if(now-last<30*864e5||now<snooze)return;backupAsked=true;
+  const back=h('div',{class:'modal-back',style:'z-index:9998'},h('div',{class:'modal',role:'alertdialog','aria-label':'Monthly backup'},h('h3',{style:'margin:12px 16px 0'},'Time for a backup'),
+    h('div',{style:'padding:10px 16px'},last?`The last full backup made from this device was on ${new Date(last).toLocaleDateString()}.`:'No full backup has been made from this device yet.',' A full backup is a .json file with all your data. Keep it somewhere private (not on GitHub).'),
+    h('div',{style:'display:flex;gap:8px;justify-content:flex-end;padding:10px 16px'},h('button',{class:'primary',onclick:()=>{fullBackup();back.remove();}},'Back up now'),h('button',{onclick:()=>{P.set('backupSnooze',Date.now()+864e5);back.remove();}},'Remind me tomorrow'))));
+  document.body.append(back);}
 let logPrompting=false;
-function checkLogSize(){if(logPrompting||!isAdmin()||logBytes()<LOG_LIMIT)return;logPrompting=true;
+function checkLogSize(){if(logPrompting||!isAdmin()||logBytes()<LOG_LIMIT)return;
+  if(logBytes()>=750*1024){logPrompting=true;clearLog().then(()=>{logPrompting=false;});return;}
+  logPrompting=true;
   const kb=Math.round(logBytes()/1024);
   const done=async dl=>{if(dl)exportLog();await clearLog();back.remove();logPrompting=false;};
   const back=h('div',{class:'modal-back',style:'z-index:9999'},h('div',{class:'modal',role:'alertdialog','aria-label':'Change log is full'},h('h3',{style:'margin:12px 16px 0'},'The change log is full'),
-    h('div',{style:'padding:10px 16px'},`The change log has grown to ${kb} KB (limit 500 KB). It has to be cleared now. You can download a copy first.`),
+    h('div',{style:'padding:10px 16px'},`The change log has grown to ${kb} KB (limit 500 KB). It has to be cleared now. You can download a copy first. At 750 KB it is deleted automatically.`),
     h('div',{style:'display:flex;gap:8px;justify-content:flex-end;padding:10px 16px'},h('button',{class:'primary',onclick:()=>done(true)},'Download, then delete'),h('button',{onclick:()=>{if(confirm('Delete the change log without downloading it? This cannot be undone.'))done(false);}},'Delete without downloading'))));
   document.body.append(back);}
 function settingsLog(pane){const rows=[...S.tables.changelog].sort((a,b)=>(b.at||'').localeCompare(a.at||'')).slice(0,500);
@@ -2064,7 +2073,7 @@ function renderRangeNote(){const out=S.tables.events.filter(e=>e.date&&evOrgOK(e
   el.replaceChildren(h('div',{class:'rangenote'},`⚠ ${out.length} event${out.length===1?' is':'s are'} hidden because ${out.length===1?'it falls':'they fall'} outside the date range (${ds[0]===de[de.length-1]?ds[0]:ds[0]+' to '+de[de.length-1]}).`,
     h('button',{onclick:()=>{const f=[S.from||ds[0],ds[0]].sort()[0],t=[S.to||de[de.length-1],de[de.length-1]].sort()[1];setRange(f,t);}},'Widen range to include them'),
     h('button',{onclick:()=>setRange('','')},'Show all dates')));}
-function renderAll(){renderOrgBtn();refreshCityList();renderView();updateStatus();try{checkLogSize();}catch(e){}}
+function renderAll(){renderOrgBtn();refreshCityList();renderView();updateStatus();try{checkLogSize();checkBackup();}catch(e){}}
 function setRange(f,t){S.from=f||'';S.to=t||'';$('#from').value=S.from;$('#to').value=S.to;P.set('from',S.from);P.set('to',S.to);renderView();}
 function preset(k){const r=rangeFor(k);if(r)setRange(r[0],r[1]);}
 function rangeFor(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();const D=(a,b,c)=>iso(new Date(a,b,c));const setRange=(a,b)=>[a,b];
